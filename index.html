@@ -56,26 +56,50 @@ th:first-child,td:first-child{text-align:left}tr:last-child td{border:0}
 @media (prefers-reduced-motion:reduce){.card,.card.out{animation:none;transition:none}}
 #wakeBtn[aria-pressed=true]{border-color:var(--ok);color:var(--ok)}
 summary{cursor:pointer;user-select:none}details[open]>summary{margin-bottom:4px}.cap{max-height:320px;overflow:auto}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--ink);padding:14px 16px;width:min(360px,calc(100vw - 24px))}
+dialog::backdrop{background:rgba(0,0,0,.45)}dialog h2{font-size:15px;margin:0 0 10px}dialog p{color:var(--mut);font-size:12px}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}fieldset:disabled{opacity:.5}
+dialog label{display:flex;justify-content:space-between;align-items:center;gap:12px}
+dialog select,dialog input[type=number]{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:3px 6px}
+#logLen{width:120px}.end{justify-content:flex-end}
+.recbar{position:sticky;top:0;z-index:4;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:2px solid var(--bad);padding:5px 12px;font-weight:600;font-variant-numeric:tabular-nums}
+.recbar[hidden]{display:none}
+.recbar i,#logBtn.rec::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-right:7px;animation:blink 1s steps(2,start) infinite}
+#logBtn.rec{border-color:var(--bad);color:var(--bad)}
+@keyframes blink{to{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.recbar i,#logBtn.rec::before{animation:none}}
 button.primary{background:var(--a1);border-color:var(--a1);color:#fff}button:disabled{opacity:.5;cursor:default}
 .err{color:var(--bad);border:1px solid currentColor;padding:6px 10px}.err[hidden]{display:none}
 .rm{padding:0 7px;line-height:17px;color:var(--mut)}
 </style></head><body>
 <div class="w">
 <header><h1>Fluke 289 <small>monitor</small></h1>
-<div class="hr"><button id="addBtn" class="primary">Dodaj instrument</button><button id="capBtn" disabled>Zajemi</button><button id="wakeBtn" aria-pressed="false">Zaslon prižgan: ne</button><span id="conn" class="chip"><i class="dot"></i><span>povezovanje</span></span>
+<div class="hr"><button id="addBtn" class="primary">Dodaj instrument</button><button id="capBtn" disabled>Zajemi</button><button id="logBtn">Loger</button><button id="wakeBtn" aria-pressed="false">Zaslon prižgan: ne</button><span id="conn" class="chip"><i class="dot"></i><span>povezovanje</span></span>
 <div class="set"><button id="setBtn" aria-expanded="false" aria-controls="panel">Nastavitve</button>
 <div class="panel" id="panel" hidden>
 <div class="r"><span>Tema</span><div class="seg" id="theme"><button data-t="auto">Auto</button><button data-t="light">Svetla</button><button data-t="dark">Temna</button></div></div>
 <label for="optDrift"><span>Prikaži drift (trend v oknu)</span><input type="checkbox" id="optDrift"></label>
 </div></div></div></header>
+<div id="recbar" class="recbar" hidden><span><i></i><span id="rectext" role="status"></span></span><button id="recStop">Ustavi</button></div>
 <div id="err" class="err" role="alert" hidden></div>
 <div id="empty" class="empty">Ni povezanih instrumentov. Klikni »Dodaj instrument«.</div>
 <div class="meters" id="meters"></div>
 <div class="card box link" id="link" hidden></div>
 <div class="card box" id="capbox" hidden><div class="hd" style="margin-bottom:2px"><span class="lbl">Zajete vrednosti</span><div class="hr"><span class="lbl" id="capCount"></span><button id="capCsv">Izvozi CSV</button><button id="capClear">Počisti</button></div></div><div class="tw cap"><table id="capt"></table></div></div>
+<div class="card box" id="datbox" hidden><div class="hd" style="margin-bottom:2px"><span class="lbl">Log</span><div class="hr"><span class="lbl" id="datCount"></span><button id="datCsv">Izvozi CSV</button><button id="datClear">Počisti</button></div></div><div class="tw cap"><table id="datt"></table></div></div>
 <details class="card box" id="fpsbox" hidden><summary><span class="lbl">Okvirji na sekundo · zadnjih 30 s</span></summary><div class="tw"><table id="fpst"></table></div></details>
 <details class="card box" id="logbox" hidden><summary><span class="lbl">Dnevnik odčitkov · zadnjih 6</span></summary><div class="tw"><table id="log"></table></div></details>
 </div>
+<dialog id="logdlg"><h2>Loger</h2>
+<fieldset id="logFields">
+<label>Interval vzorčenja<select id="logInt"><option value="0">vsak prejeti okvir</option><option value="100">0,1 s</option><option value="500">0,5 s</option><option value="1000" selected>1 s</option><option value="2000">2 s</option><option value="5000">5 s</option><option value="10000">10 s</option><option value="30000">30 s</option><option value="60000">1 min</option><option value="300000">5 min</option></select></label>
+<label>Začni čez (s)<input type="number" id="logDelay" min="0" step="1" value="0"></label>
+<label>Trajanje<span><input type="number" id="logLen" min="0" step="any" placeholder="brez omejitve"><select id="logUnit"><option value="1">s</option><option value="60" selected>min</option><option value="3600">h</option></select></span></label>
+<label>Drži zaslon prižgan<input type="checkbox" id="logWake" checked></label>
+</fieldset>
+<p>Zapisujejo se vsi odčitki vseh povezanih instrumentov. Stran naj ostane odprta in v ospredju.</p>
+<div class="hr end"><button id="logCancel">Zapri</button><button id="logGo" class="primary">Začni logiranje</button></div>
+</dialog>
 <script>
 const W=60000,cards={},logRows=[];let lastLog=0;
 const $=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -251,7 +275,7 @@ function onPacket(t,bytes){
   const frame=t.rx.feed(bytes);
   if(frame){
     const f=decode(frame);
-    if(f){t.f=f;t.have=true;t.frames++;t.ft=performance.now();fpsRoll(t,true)}else t.rx.bad++;
+    if(f){t.f=f;t.have=true;t.frames++;t.ft=performance.now();fpsRoll(t,true);logFrame(t)}else t.rx.bad++;
   }
   t.lost=t.rx.bad;
 }
@@ -362,24 +386,144 @@ capBtn.onclick=()=>{
 // CSV za slovenski Excel: locilo ";", decimalna vejica, UTF-8 z BOM
 function capCsv(){
   const names=[...new Set(caps.flatMap(c=>Object.keys(c.v)))].sort();
-  // besedilo, ki se zacne z - = + in ni stevilo (npr. -OL, ---), bi Excel bral kot formulo
-  const q=x=>{if(/^[-=+@]/.test(x)&&!/^-?\d+(,\d+)?$/.test(x))x=' '+x;return'"'+x.replace(/"/g,'""')+'"'};
   const split=s=>{const i=s.indexOf(' ');return i<0?[s,'']:[s.slice(0,i),s.slice(i+1)]};
   const rows=[['Čas',...names.flatMap(n=>[n,n+' enota',n+' (2)',n+' (2) enota'])]];
   for(const c of [...caps].reverse())rows.push([c.t,...names.flatMap(n=>{const a=(c.v[n]||'').split(' / ');return[...split(a[0]),...split(a[1]||'')]})]);
+  return toCsv(rows);
+}
+document.getElementById('capCsv').onclick=()=>download(capCsv(),'f289_'+caps[0].t.replace(/:/g,'-').replace(' ','_')+'.csv');
+// besedilo, ki se zacne z - = + in ni stevilo (npr. -OL, ---), bi Excel bral kot formulo
+function toCsv(rows){
+  const q=x=>{x=String(x??'');if(/^[-=+@]/.test(x)&&!/^-?\d+(,\d+)?$/.test(x))x=' '+x;return'"'+x.replace(/"/g,'""')+'"'};
   return'﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n')+'\r\n';
 }
-document.getElementById('capCsv').onclick=()=>{
+function download(text,name){
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([capCsv()],{type:'text/csv;charset=utf-8'}));
-  a.download='f289_'+caps[0].t.replace(/:/g,'-').replace(' ','_')+'.csv';
+  a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
+  a.download=name;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-};
+}
 // opozorilo pred osvezitvijo ali zaprtjem, ko so instrumenti dodani (povezave bi se izgubile)
-addEventListener('beforeunload',e=>{if(insts.length){e.preventDefault();e.returnValue=''}});
+addEventListener('beforeunload',e=>{if(insts.length||logRun){e.preventDefault();e.returnValue=''}});
 document.getElementById('capClear').onclick=()=>{if(confirm('Izbrišem vse zajete vrednosti?')){caps=[];sv('f289-caps','[]');capShow()}};
 for(const id of ['fpsbox','logbox']){const e=document.getElementById(id);e.open=ld('f289-open-'+id)=='1';e.addEventListener('toggle',()=>sv('f289-open-'+id,e.open?'1':'0'))}
 capShow();
+/* loger: samodejni zajem vseh odcitkov; vrstice so v IndexedDB (ce ni na voljo, v pomnilniku) */
+const LOG_SHOW=30;
+let logDb=null,logMem=[],logPend=[],logLast=[],logCount=0,logRun=null,logWrite=Promise.resolve();
+const idbReq=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const logStore=mode=>logDb.transaction('rows',mode).objectStore('rows');
+const logReady=(async()=>{
+  try{
+    const o=indexedDB.open('f289-log',1);o.onupgradeneeded=()=>o.result.createObjectStore('rows',{autoIncrement:true});
+    logDb=await idbReq(o);
+    logCount=await idbReq(logStore('readonly').count());
+    const cur=logStore('readonly').openCursor(null,'prev');
+    await new Promise(ok=>{cur.onsuccess=()=>{const c=cur.result;if(c&&logLast.length<LOG_SHOW){logLast.push(c.value);c.continue()}else ok()};cur.onerror=ok});
+  }catch(e){logDb=null}
+  logShow();
+})();
+function logFlush(){
+  if(!logPend.length)return logWrite;
+  const rows=logPend;logPend=[];
+  if(!logDb){logMem.push(...rows);return logWrite}
+  logWrite=new Promise(ok=>{
+    const tx=logDb.transaction('rows','readwrite');
+    for(const r of rows)tx.objectStore('rows').add(r);
+    tx.oncomplete=ok;
+    tx.onabort=()=>{logStop();showError('Loger: podatkov ni mogoče shraniti (poln pomnilnik?). Logiranje je ustavljeno.');ok()};
+  });
+  return logWrite;
+}
+async function logAll(){await logFlush();return logDb?idbReq(logStore('readonly').getAll()):logMem}
+async function logClear(){await logFlush();if(logDb)await idbReq(logStore('readwrite').clear());logMem=[];logPend=[];logLast=[];logCount=0;logShow()}
+const logLive=t=>t.conn&&t.have&&(DEMO||performance.now()-t.ft<=4000);
+const logEntry=t=>({func:t.func,mode:t.mode?t.modeStr:'',ts:t.ts==='-'?'':t.ts,r:t.readings.map(r=>[fmt(r),r.st==2?r.u:''])});
+function logAdd(list){
+  const v={};
+  for(const t of list)if(logLive(t))v[t.label]=logEntry(t);
+  if(!Object.keys(v).length)return;
+  const row={t:Date.now(),s:Date.now()-logRun.start,v};
+  logPend.push(row);logCount++;
+  logLast.unshift(row);if(logLast.length>LOG_SHOW)logLast.pop();
+}
+// Klice se ob vsakem okvirju in iz casovnika: v ozadju brskalnik casovnike upocasni, BLE dogodki pa prihajajo naprej.
+function logStep(){
+  if(!logRun)return;
+  const now=Date.now();
+  if(now<logRun.start)return;
+  if(logRun.end&&now>=logRun.end){logStop();return}
+  if(logRun.interval&&now>=logRun.next){
+    logRun.next+=logRun.interval;
+    if(logRun.next<=now)logRun.next=now+logRun.interval; // zamude ne nadoknadimo
+    logAdd(DEMO?lastData.inst:snapshot().inst);
+  }
+}
+function logFrame(t){
+  if(!logRun)return;
+  logStep();
+  if(logRun&&!logRun.interval&&Date.now()>=logRun.start)logAdd([{...t,...t.f}]);
+}
+const pad=(n,l=2)=>String(n).padStart(l,'0');
+function logTime(ms){const d=new Date(ms);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())+'.'+pad(d.getMilliseconds(),3)}
+const logDur=ms=>{const s=Math.max(0,Math.floor(ms/1000));return pad(Math.floor(s/3600))+':'+pad(Math.floor(s/60)%60)+':'+pad(s%60)};
+function logShow(){
+  const run=logRun,now=Date.now(),waiting=run&&now<run.start;
+  document.getElementById('logBtn').classList.toggle('rec',!!run);
+  document.getElementById('recbar').hidden=!run;
+  const title=(run&&!waiting?'● ':'')+'Fluke 289';if(document.title!==title)document.title=title;
+  if(run)document.getElementById('rectext').textContent=waiting?'Logiranje se začne čez '+logDur(run.start-now+999)
+    :'Logiranje · '+logDur(now-run.start)+(run.end?' · še '+logDur(run.end-now+999):'')+' · zapisov: '+logCount;
+  document.getElementById('datbox').hidden=!logCount;
+  document.getElementById('datCount').textContent='zapisov: '+logCount+(logCount>LOG_SHOW?' · prikazanih zadnjih '+LOG_SHOW:'');
+  document.getElementById('datClear').disabled=!!run;
+  const key=logCount+':'+(logLast[0]?logLast[0].t:0),tb=document.getElementById('datt');
+  if(tb.dataset.key===key)return;tb.dataset.key=key;
+  const names=[...new Set(logLast.flatMap(r=>Object.keys(r.v)))].sort();
+  const hd=$('tr');hd.append($('th','','Čas'),...names.map(n=>$('th','',n)));
+  tb.replaceChildren(hd,...logLast.map(r=>{const tr=$('tr');tr.append($('td','',logTime(r.t).slice(11)),...names.map(n=>$('td','',r.v[n]?r.v[n].r.map(x=>x.join(' ').trim()).join(' / '):'—')));return tr}));
+}
+function logStart(interval,delay,duration){
+  const start=Date.now()+delay;
+  logRun={interval,start,next:start,end:duration?start+duration:0};
+  showError('');logStep();logShow();
+}
+function logStop(){if(!logRun)return;logRun=null;logFlush();logShow()}
+function logCsv(rows){
+  const cols=new Map();
+  for(const r of rows)for(const n in r.v)cols.set(n,Math.max(cols.get(n)||0,r.v[n].r.length));
+  const names=[...cols.keys()].sort(),idx=n=>Array.from({length:cols.get(n)},(_,i)=>i);
+  const out=[['Čas','t [s]',...names.flatMap(n=>[n+' funkcija',n+' način',n+' čas instrumenta',...idx(n).flatMap(i=>[n+' ('+(i+1)+')',n+' ('+(i+1)+') enota'])])]];
+  for(const r of rows)out.push([logTime(r.t),(r.s/1000).toFixed(3).replace('.',','),...names.flatMap(n=>{const e=r.v[n];return[e?e.func:'',e?e.mode:'',e?e.ts:'',...idx(n).flatMap(i=>e&&e.r[i]?e.r[i]:['',''])]})]);
+  return toCsv(out);
+}
+const dlg=document.getElementById('logdlg');
+document.getElementById('logBtn').onclick=async()=>{
+  await logReady;
+  document.getElementById('logGo').textContent=logRun?'Ustavi logiranje':'Začni logiranje';
+  document.getElementById('logFields').disabled=!!logRun;
+  dlg.showModal();
+};
+document.getElementById('logCancel').onclick=()=>dlg.close();
+document.getElementById('logGo').onclick=async()=>{
+  if(logRun){logStop();dlg.close();return}
+  const val=id=>Math.max(0,Number(document.getElementById(id).value)||0);
+  const interval=val('logInt'),delay=val('logDelay')*1000,duration=val('logLen')*val('logUnit')*1000;
+  if(logCount&&!confirm('Prejšnji log ('+logCount+' zapisov) bo izbrisan. Nadaljujem?'))return;
+  dlg.close();
+  await logClear();
+  if(document.getElementById('logWake').checked&&!wakeBtn.disabled&&!lock){keepOn=true;wakeSync()}
+  logStart(interval,delay,duration);
+};
+document.getElementById('recStop').onclick=logStop;
+document.getElementById('datCsv').onclick=async()=>{
+  const rows=await logAll();if(!rows.length)return;
+  download(logCsv(rows),'f289_log_'+logTime(rows[0].t).slice(0,19).replace(/:/g,'-').replace(' ','_')+'.csv');
+};
+document.getElementById('datClear').onclick=()=>{if(confirm('Izbrišem ves log?'))logClear()};
+setInterval(()=>{logStep();logShow()},50);
+setInterval(logFlush,1000);
+addEventListener('pagehide',()=>logFlush());
 function tick(){
   lastData=DEMO?demo():snapshot();
   render(lastData,performance.now());
