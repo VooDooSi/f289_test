@@ -7,7 +7,7 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e151b;--card:#16202a;--ink:#e6edf2;--mut:#8b9ba7;--line:#26333f;--grid:#223039;--a1:#4db3ee;--a2:#f0954d;--ok:#4cc486;--warn:#e3b04b;--bad:#ee7a6c}}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#0e151b;--card:#16202a;--ink:#e6edf2;--mut:#8b9ba7;--line:#26333f;--grid:#223039;--a1:#4db3ee;--a2:#f0954d;--ok:#4cc486;--warn:#e3b04b;--bad:#ee7a6c}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;min-height:100%}
+html,body{margin:0;min-height:100%;overscroll-behavior-y:contain}
 body{background:var(--bg);color:var(--ink);font:13px/1.35 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 14px max(12px,env(safe-area-inset-left))}
 .w{max-width:1000px;margin:0 auto;display:grid;gap:8px}
 header{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
@@ -72,7 +72,7 @@ button.primary{background:var(--a1);border-color:var(--a1);color:#fff}button:dis
 <div id="empty" class="empty">Ni povezanih instrumentov. Klikni »Dodaj instrument«.</div>
 <div class="meters" id="meters"></div>
 <div class="card box link" id="link" hidden></div>
-<div class="card box" id="capbox" hidden><div class="hd" style="margin-bottom:2px"><span class="lbl">Zajete vrednosti</span><button id="capClear">Počisti</button></div><div class="tw cap"><table id="capt"></table></div></div>
+<div class="card box" id="capbox" hidden><div class="hd" style="margin-bottom:2px"><span class="lbl">Zajete vrednosti</span><div class="hr"><span class="lbl" id="capCount"></span><button id="capCsv">Izvozi CSV</button><button id="capClear">Počisti</button></div></div><div class="tw cap"><table id="capt"></table></div></div>
 <details class="card box" id="fpsbox" hidden><summary><span class="lbl">Okvirji na sekundo · zadnjih 30 s</span></summary><div class="tw"><table id="fpst"></table></div></details>
 <details class="card box" id="logbox" hidden><summary><span class="lbl">Dnevnik odčitkov · zadnjih 6</span></summary><div class="tw"><table id="log"></table></div></details>
 </div>
@@ -345,6 +345,7 @@ const isLive=t=>t.conn&&t.have&&cards[t.i]&&!cards[t.i].c.classList.contains('st
 const readingText=r=>fmt(r)+(r.st==2&&r.u?' '+r.u:'');
 function capShow(){
   document.getElementById('capbox').hidden=!caps.length;
+  document.getElementById('capCount').textContent='št. zapisov: '+caps.length;
   const names=[...new Set(caps.flatMap(c=>Object.keys(c.v)))].sort();
   const hd=$('tr');hd.append($('th','','Čas'),...names.map(n=>$('th','',n)));
   document.getElementById('capt').replaceChildren(hd,...caps.map(c=>{const tr=$('tr');tr.append($('td','',c.t),...names.map(n=>$('td','',c.v[n]||'—')));return tr}));
@@ -355,8 +356,27 @@ capBtn.onclick=()=>{
   if(!Object.keys(v).length)return;
   const d=new Date(),p=n=>String(n).padStart(2,'0');
   caps.unshift({t:d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()),v});
-  sv('f289-caps',JSON.stringify(caps));capShow();
+  try{localStorage.setItem('f289-caps',JSON.stringify(caps))}catch(e){showError('Zajema ni mogoče shraniti (poln pomnilnik brskalnika). Izvozi CSV in počisti tabelo.')}
+  capShow();
 };
+// CSV za slovenski Excel: locilo ";", decimalna vejica, UTF-8 z BOM
+function capCsv(){
+  const names=[...new Set(caps.flatMap(c=>Object.keys(c.v)))].sort();
+  // besedilo, ki se zacne z - = + in ni stevilo (npr. -OL, ---), bi Excel bral kot formulo
+  const q=x=>{if(/^[-=+@]/.test(x)&&!/^-?\d+(,\d+)?$/.test(x))x=' '+x;return'"'+x.replace(/"/g,'""')+'"'};
+  const split=s=>{const i=s.indexOf(' ');return i<0?[s,'']:[s.slice(0,i),s.slice(i+1)]};
+  const rows=[['Čas',...names.flatMap(n=>[n,n+' enota',n+' (2)',n+' (2) enota'])]];
+  for(const c of [...caps].reverse())rows.push([c.t,...names.flatMap(n=>{const a=(c.v[n]||'').split(' / ');return[...split(a[0]),...split(a[1]||'')]})]);
+  return'﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n')+'\r\n';
+}
+document.getElementById('capCsv').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([capCsv()],{type:'text/csv;charset=utf-8'}));
+  a.download='f289_'+caps[0].t.replace(/:/g,'-').replace(' ','_')+'.csv';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+// opozorilo pred osvezitvijo ali zaprtjem, ko so instrumenti dodani (povezave bi se izgubile)
+addEventListener('beforeunload',e=>{if(insts.length){e.preventDefault();e.returnValue=''}});
 document.getElementById('capClear').onclick=()=>{if(confirm('Izbrišem vse zajete vrednosti?')){caps=[];sv('f289-caps','[]');capShow()}};
 for(const id of ['fpsbox','logbox']){const e=document.getElementById(id);e.open=ld('f289-open-'+id)=='1';e.addEventListener('toggle',()=>sv('f289-open-'+id,e.open?'1':'0'))}
 capShow();
