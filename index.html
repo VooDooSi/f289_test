@@ -55,13 +55,14 @@ th:first-child,td:first-child{text-align:left}tr:last-child td{border:0}
 @media (max-width:420px){.body{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.card,.card.out{animation:none;transition:none}}
 #wakeBtn[aria-pressed=true]{border-color:var(--ok);color:var(--ok)}
+summary{cursor:pointer;user-select:none}details[open]>summary{margin-bottom:4px}.cap{max-height:320px;overflow:auto}
 button.primary{background:var(--a1);border-color:var(--a1);color:#fff}button:disabled{opacity:.5;cursor:default}
 .err{color:var(--bad);border:1px solid currentColor;padding:6px 10px}.err[hidden]{display:none}
 .rm{padding:0 7px;line-height:17px;color:var(--mut)}
 </style></head><body>
 <div class="w">
 <header><h1>Fluke 289 <small>monitor</small></h1>
-<div class="hr"><button id="addBtn" class="primary">Dodaj instrument</button><button id="wakeBtn" aria-pressed="false">Zaslon prižgan: ne</button><span id="conn" class="chip"><i class="dot"></i><span>povezovanje</span></span>
+<div class="hr"><button id="addBtn" class="primary">Dodaj instrument</button><button id="capBtn" disabled>Zajemi</button><button id="wakeBtn" aria-pressed="false">Zaslon prižgan: ne</button><span id="conn" class="chip"><i class="dot"></i><span>povezovanje</span></span>
 <div class="set"><button id="setBtn" aria-expanded="false" aria-controls="panel">Nastavitve</button>
 <div class="panel" id="panel" hidden>
 <div class="r"><span>Tema</span><div class="seg" id="theme"><button data-t="auto">Auto</button><button data-t="light">Svetla</button><button data-t="dark">Temna</button></div></div>
@@ -71,8 +72,9 @@ button.primary{background:var(--a1);border-color:var(--a1);color:#fff}button:dis
 <div id="empty" class="empty">Ni povezanih instrumentov. Klikni »Dodaj instrument«.</div>
 <div class="meters" id="meters"></div>
 <div class="card box link" id="link" hidden></div>
-<div class="card box" id="fpsbox" hidden><div class="hd" style="margin-bottom:2px"><span class="lbl">Okvirji na sekundo</span><span class="lbl">zadnjih 30 s</span></div><div class="tw"><table id="fpst"></table></div></div>
-<div class="card box" id="logbox" hidden><div class="hd" style="margin-bottom:2px"><span class="lbl">Dnevnik odčitkov</span><span class="lbl">zadnjih 6</span></div><div class="tw"><table id="log"></table></div></div>
+<div class="card box" id="capbox" hidden><div class="hd" style="margin-bottom:2px"><span class="lbl">Zajete vrednosti</span><button id="capClear">Počisti</button></div><div class="tw cap"><table id="capt"></table></div></div>
+<details class="card box" id="fpsbox" hidden><summary><span class="lbl">Okvirji na sekundo · zadnjih 30 s</span></summary><div class="tw"><table id="fpst"></table></div></details>
+<details class="card box" id="logbox" hidden><summary><span class="lbl">Dnevnik odčitkov · zadnjih 6</span></summary><div class="tw"><table id="log"></table></div></details>
 </div>
 <script>
 const W=60000,cards={},logRows=[];let lastLog=0;
@@ -335,8 +337,33 @@ function demo(){dt++;const mm=Math.floor(dt/20)%2,c2=(dt%400)>60&&(dt%400)<320;
   const a={i:0,label:'Fluke 289 #1',conn:true,frames:dt,ft:dt*100,fs:Math.floor(dt/10),fps:Array(30).fill(10),lost:3,rssi:-58,have:true,ts:'2026-11-25 14:32:07',func:'V AC',auto:true,bolt:false,mode:mm?16:0,modeStr:mm?'MIN_MAX_AVG':'-',readings:[{id:1,u:'V',dec:2,st:2,v:231.8+Math.sin(dt/8)*1.7+Math.sin(dt/2.3)*.5},{id:2,u:'Hz',dec:2,st:2,v:50+Math.sin(dt/5)*.07}]};
   const b={i:1,label:'Fluke 289 #2',conn:c2,frames:dt,ft:dt*100,lost:11,rssi:c2?-74:null,have:true,ts:'2026-11-25 14:32:07',func:'Ohm',auto:true,bolt:false,mode:0,modeStr:'-',readings:[{id:1,u:'kΩ',dec:3,st:2,v:4.49+Math.sin(dt/30)*.03+dt*.0002}]};
   return{inst:[a,b]}}
+/* zajem trenutnih vrednosti */
+let lastData={inst:[]},caps=[];
+try{const a=JSON.parse(ld('f289-caps'));if(Array.isArray(a))caps=a}catch(e){}
+const capBtn=document.getElementById('capBtn');
+const isLive=t=>t.conn&&t.have&&cards[t.i]&&!cards[t.i].c.classList.contains('stale');
+const readingText=r=>fmt(r)+(r.st==2&&r.u?' '+r.u:'');
+function capShow(){
+  document.getElementById('capbox').hidden=!caps.length;
+  const names=[...new Set(caps.flatMap(c=>Object.keys(c.v)))].sort();
+  const hd=$('tr');hd.append($('th','','Čas'),...names.map(n=>$('th','',n)));
+  document.getElementById('capt').replaceChildren(hd,...caps.map(c=>{const tr=$('tr');tr.append($('td','',c.t),...names.map(n=>$('td','',c.v[n]||'—')));return tr}));
+}
+capBtn.onclick=()=>{
+  const v={};
+  for(const t of lastData.inst)if(isLive(t))v[t.label]=t.readings.slice(0,2).map(readingText).join(' / ')||'—';
+  if(!Object.keys(v).length)return;
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  caps.unshift({t:d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()),v});
+  sv('f289-caps',JSON.stringify(caps));capShow();
+};
+document.getElementById('capClear').onclick=()=>{if(confirm('Izbrišem vse zajete vrednosti?')){caps=[];sv('f289-caps','[]');capShow()}};
+for(const id of ['fpsbox','logbox']){const e=document.getElementById(id);e.open=ld('f289-open-'+id)=='1';e.addEventListener('toggle',()=>sv('f289-open-'+id,e.open?'1':'0'))}
+capShow();
 function tick(){
-  render(DEMO?demo():snapshot(),performance.now());
+  lastData=DEMO?demo():snapshot();
+  render(lastData,performance.now());
+  capBtn.disabled=!lastData.inst.some(isLive);
   const e=document.getElementById('conn'),n=insts.filter(t=>t.conn).length;
   e.classList.toggle('on',DEMO||n>0);e.lastChild.textContent=DEMO?'demo':n?'BLE: '+n:'ni povezave';
 }
