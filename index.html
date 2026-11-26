@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="sl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fluke 289</title>
+<style>
+:root{color-scheme:light;--bg:#eef1f3;--card:#fff;--ink:#14202a;--mut:#5d6b76;--line:#d9e0e5;--grid:#e3e8ec;--a1:#0a6ea8;--a2:#c2570c;--ok:#1b8a4b;--warn:#b7791f;--bad:#c0392b;--mono:ui-monospace,"SF Mono",Consolas,"Liberation Mono",monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e151b;--card:#16202a;--ink:#e6edf2;--mut:#8b9ba7;--line:#26333f;--grid:#223039;--a1:#4db3ee;--a2:#f0954d;--ok:#4cc486;--warn:#e3b04b;--bad:#ee7a6c}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e151b;--card:#16202a;--ink:#e6edf2;--mut:#8b9ba7;--line:#26333f;--grid:#223039;--a1:#4db3ee;--a2:#f0954d;--ok:#4cc486;--warn:#e3b04b;--bad:#ee7a6c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:13px/1.35 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 14px max(12px,env(safe-area-inset-left))}
+.w{max-width:1000px;margin:0 auto;display:grid;gap:8px}
+header{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+h1{font-size:15px;margin:0;font-weight:650}h1 small{color:var(--mut);font-weight:500;font-size:12px}
+.hr{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.lbl{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.chip{font-size:10.5px;padding:0 7px;border:1px solid var(--line);color:var(--mut);white-space:nowrap;line-height:17px}
+.chip.ok{color:var(--ok);border-color:currentColor}.chip.warn{color:var(--warn);border-color:currentColor}.chip.hi{color:var(--acc,var(--a1));border-color:currentColor}.chip.bad{color:var(--bad);border-color:currentColor}
+.dot{width:7px;height:7px;display:inline-block;margin-right:5px;background:var(--bad)}
+.on .dot{background:var(--ok)}
+.set{position:relative}
+button{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:3px 10px;cursor:pointer;border-radius:0}
+button:focus-visible,input:focus-visible{outline:2px solid var(--a1);outline-offset:2px}
+.panel{position:absolute;right:0;top:calc(100% + 4px);z-index:5;background:var(--card);border:1px solid var(--ink);padding:10px 12px;display:grid;gap:10px;min-width:230px}
+.panel[hidden]{display:none}
+.panel label,.panel .r{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12.5px}
+.seg{display:inline-flex}.seg button+button{border-left:0}
+.seg button[aria-pressed=true]{background:var(--a1);border-color:var(--a1);color:#fff}
+.meters{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+.card{--acc:var(--a1);background:var(--card);border:1px solid var(--line);padding:8px 12px;min-width:0;animation:in .35s ease-out;transition:opacity .3s,filter .3s}
+.card.c2{--acc:var(--a2)}
+.card.stale{opacity:.5;filter:saturate(.4)}
+.card.out{opacity:0;transform:translateY(-6px);transition:opacity .3s,transform .3s}
+@keyframes in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.hd{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.hd .lbl b{color:var(--ink);font-weight:650}.fn{color:var(--acc);font-weight:650}
+.body{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;margin-top:4px}
+.big{font:600 34px/1.05 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.big small{font-size:13px;color:var(--mut);font-weight:500}
+.sec{font:500 14px var(--mono);color:var(--mut);margin-top:2px;min-height:19px}.sec b{color:var(--ink);font-weight:600}
+canvas{display:block;width:100%;height:56px}
+.stats{grid-column:1/-1;display:flex;gap:4px 14px;flex-wrap:wrap;font:12px var(--mono);font-variant-numeric:tabular-nums;border-top:1px solid var(--grid);padding-top:5px}
+.stats span{color:var(--mut)}.stats b{color:var(--ink);font-weight:600}
+.tm{grid-column:1/-1;font-size:11px;color:var(--mut)}
+.card.box{padding:8px 12px}
+.link{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:12px;align-items:center}
+.link span{color:var(--mut)}.link b{font:600 12px var(--mono);color:var(--ink)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font:12px var(--mono);font-variant-numeric:tabular-nums}
+th{font:600 10px ui-sans-serif,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);text-align:right;padding:2px 10px;border-bottom:1px solid var(--line)}
+td{text-align:right;padding:2px 10px;border-bottom:1px solid var(--grid);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}tr:last-child td{border:0}
+.empty{text-align:center;padding:36px 10px;color:var(--mut);border:1px dashed var(--line)}
+@media (max-width:420px){.body{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.card,.card.out{animation:none;transition:none}}
+button.primary{background:var(--a1);border-color:var(--a1);color:#fff}button:disabled{opacity:.5;cursor:default}
+.err{color:var(--bad);border:1px solid currentColor;padding:6px 10px}.err[hidden]{display:none}
+.rm{padding:0 7px;line-height:17px;color:var(--mut)}
+</style></head><body>
+<div class="w">
+<header><h1>Fluke 289 <small>monitor</small></h1>
+<div class="hr"><button id="addBtn" class="primary">Dodaj instrument</button><span id="conn" class="chip"><i class="dot"></i><span>povezovanje</span></span>
+<div class="set"><button id="setBtn" aria-expanded="false" aria-controls="panel">Nastavitve</button>
+<div class="panel" id="panel" hidden>
+<div class="r"><span>Tema</span><div class="seg" id="theme"><button data-t="auto">Auto</button><button data-t="light">Svetla</button><button data-t="dark">Temna</button></div></div>
+<label for="optDrift"><span>Prikaži drift (trend v oknu)</span><input type="checkbox" id="optDrift"></label>
+</div></div></div></header>
+<div id="err" class="err" role="alert" hidden></div>
+<div id="empty" class="empty">Ni povezanih instrumentov. Klikni »Dodaj instrument«.</div>
+<div class="meters" id="meters"></div>
+<div class="card box link" id="link" hidden></div>
+<div class="card box" id="fpsbox" hidden><div class="hd" style="margin-bottom:2px"><span class="lbl">Okvirji na sekundo</span><span class="lbl">zadnjih 30 s</span></div><div class="tw"><table id="fpst"></table></div></div>
+<div class="card box" id="logbox" hidden><div class="hd" style="margin-bottom:2px"><span class="lbl">Dnevnik odčitkov</span><span class="lbl">zadnjih 6</span></div><div class="tw"><table id="log"></table></div></div>
+</div>
+<script>
+const W=60000,cards={},logRows=[];let lastLog=0;
+const $=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const ST={0:'INACTIVE',1:'INVALID',3:'---',4:'DISCHARGE',5:'OL',6:'-OL',7:'OPEN-TC'};
+const cm=s=>s.replace('.',',');
+function fmtD(v,d){return cm(v.toFixed(d))}
+function fmt(r){if(ST[r.st])return ST[r.st];if(r.v==null)return'—';return fmtD(r.v,r.dec)}
+function build(i,label){
+  const c=$('div','card c'+(i%2+1));
+  c.innerHTML='<div class="hd"><span class="lbl"><b class="nm"></b> <span class="fn"></span></span><div class="hr"><div class="chips"></div><button class="rm" title="Odstrani instrument" aria-label="Odstrani instrument">×</button></div></div>'+
+   '<div class="body"><div><div class="big"><span class="val">—</span> <small class="un"></small></div><div class="sec"><b class="sv"></b> <span class="su"></span></div></div><canvas></canvas><div class="stats"></div><div class="tm"></div></div>';
+  c.querySelector('.nm').textContent=label;
+  c.querySelector('.rm').onclick=()=>removeInst(i);
+  document.getElementById('meters').append(c);
+  const q=s=>c.querySelector(s);
+  return cards[i]={i,c,fn:q('.fn'),chips:q('.chips'),val:q('.val'),un:q('.un'),sv:q('.sv'),su:q('.su'),cv:q('canvas'),stats:q('.stats'),tm:q('.tm'),
+    hist:[],frames:-1,seen:0,func:'',hlast:-1,lost:0,rt:{f:0,t:0,r:0},dec:2,u:''};
+}
+function drop(k){delete cards[k.i];k.c.classList.add('out');setTimeout(()=>k.c.remove(),320)}
+function spark(k){
+  const cv=k.cv,d=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  if(!w)return;cv.width=w*d;cv.height=h*d;
+  const g=cv.getContext('2d');g.scale(d,d);g.clearRect(0,0,w,h);
+  const a=k.hist;if(a.length<2)return;
+  const cs=getComputedStyle(k.c),col=cs.getPropertyValue('--acc').trim(),lin=cs.getPropertyValue('--line').trim();
+  let mn=Infinity,mx=-Infinity,sum=0;for(const p of a){if(p.v<mn)mn=p.v;if(p.v>mx)mx=p.v;sum+=p.v}
+  const span=mx-mn,pad=span<1e-9?Math.max(Math.abs(mx)*.01,.5):span*.12;mn-=pad;mx+=pad;
+  const t1=a[a.length-1].t,X=t=>(t-(t1-W))/W*(w-6)+1,Y=v=>h-3-(v-mn)/(mx-mn)*(h-6);
+  const av=sum/a.length;g.setLineDash([3,3]);g.strokeStyle=lin;g.lineWidth=1;g.beginPath();g.moveTo(0,Y(av));g.lineTo(w,Y(av));g.stroke();g.setLineDash([]);
+  g.beginPath();a.forEach((p,j)=>j?g.lineTo(X(p.t),Y(p.v)):g.moveTo(X(p.t),Y(p.v)));
+  g.lineWidth=1.6;g.lineJoin='round';g.strokeStyle=col;g.stroke();
+  g.lineTo(X(t1),h);g.lineTo(X(a[0].t),h);g.closePath();g.globalAlpha=.12;g.fillStyle=col;g.fill();g.globalAlpha=1;
+  g.beginPath();g.arc(X(t1),Y(a[a.length-1].v),3,0,7);g.fillStyle=col;g.fill();
+}
+function stats(k){
+  const a=k.hist,n=a.length;if(!n){k.stats.replaceChildren();return}
+  let mn=Infinity,mx=-Infinity,s=0;for(const p of a){if(p.v<mn)mn=p.v;if(p.v>mx)mx=p.v;s+=p.v}
+  const av=s/n;let q=0;for(const p of a)q+=(p.v-av)**2;const sd=Math.sqrt(q/n),d=k.dec;
+  const it=[['MIN',fmtD(mn,d)],['MAX',fmtD(mx,d)],['AVG',fmtD(av,d)],['σ',fmtD(sd,d+1)]];
+  if(cfg.drift&&n>1&&Math.abs(a[0].v)>1e-9){const dr=(a[n-1].v-a[0].v)/Math.abs(a[0].v)*100;it.push(['drift',(dr>=0?'+':'')+fmtD(dr,1)+' %'])}
+  k.stats.replaceChildren(...it.map(([l,v])=>{const e=$('div');e.append($('span','',l+' '),$('b','',v));return e}));
+}
+function chip(t,cls){return $('span','chip'+(cls?' '+cls:''),t)}
+function sigChip(t){return t.conn?chip('povezan','ok'):chip('brez povezave','bad')}
+function render(d,now){
+  const present={};
+  for(const t of d.inst){
+    present[t.i]=1;
+    let k=cards[t.i];
+    if(!k)k=build(t.i,t.label);
+    k.ft=t.ft;k.fps=t.fps;k.fs=t.fs;if(t.frames!==k.frames){k.frames=t.frames;k.seen=now}
+    const live=t.conn&&t.have&&(now-k.seen)<=4000;
+    k.c.classList.toggle('stale',!live);
+    k.lost=t.lost;
+    const r=t.readings&&t.readings[0],s=t.readings&&t.readings[1];
+    k.fn.textContent=live?t.func:(t.conn?'ni podatkov':'povezujem …');
+    if(t.have){
+      k.val.textContent=r?fmt(r):'—';k.un.textContent=r&&r.st==2?r.u:'';
+      k.sv.textContent=s?fmt(s):'';k.su.textContent=s&&s.st==2?s.u:'';
+      k.tm.textContent=t.ts&&t.ts!=='-'?'čas instrumenta: '+t.ts:'';
+      const mods=t.mode?t.modeStr.split('+'):[];
+      k.chips.replaceChildren(sigChip(t),chip(t.auto?'AUTO':'MANUAL',t.auto?'hi':''),...mods.map(x=>chip(x,'hi')),...(t.bolt?[chip('VISOKA NAPETOST','warn')]:[]));
+      if(t.func!==k.func){k.func=t.func;k.hist=[];k.hlast=-1}
+      if(r&&r.st==2&&r.v!=null&&k.hlast!==t.frames){
+        k.hlast=t.frames;k.dec=r.dec;k.u=r.u;k.hist.push({t:now,v:r.v});
+        while(k.hist[0].t<now-W)k.hist.shift();
+        stats(k);spark(k);
+      }
+    }else{k.chips.replaceChildren(sigChip(t))}
+  }
+  for(const i in cards)if(!present[i])drop(cards[i]);
+  summary(now);
+}
+function fpsTable(ks){
+  const tb=document.getElementById('fpst');tb.textContent='';
+  const hd=$('tr');hd.append($('th','','Čas'));ks.forEach(k=>hd.append($('th','','#'+(k.i+1))));tb.append(hd);
+  const fs=Math.max(...ks.map(k=>k.fs||0));
+  for(let n=0;n<30&&n<=fs;n++){
+    const tr=$('tr'),sec=fs-n;
+    tr.append($('td','mono',String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')));
+    ks.forEach(k=>{const a=k.fps||[],v=a.length-1-n-((k.fs||0)<fs?fs-(k.fs||0):0);tr.append($('td','mono',v>=0&&v<a.length?String(a[v]):'–'))});
+    tb.append(tr);
+  }
+}
+function summary(now){
+  const ks=Object.values(cards).sort((a,b)=>a.i-b.i);
+  document.getElementById('empty').hidden=ks.length>0;
+  const lk=document.getElementById('link'),lb=document.getElementById('logbox');lk.hidden=lb.hidden=!ks.length;document.getElementById('fpsbox').hidden=!ks.length;fpsTable(ks);
+  if(!ks.length)return;
+  let rate=0;
+  const parts=[$('span','lbl','Povezava')];
+  for(const k of ks){
+    if(k.ft-k.rt.t>=2000||k.ft<k.rt.t){if(k.rt.t&&k.ft>k.rt.t)k.rt.r=(k.frames-k.rt.f)/((k.ft-k.rt.t)/1000);k.rt.f=k.frames;k.rt.t=k.ft}
+    rate+=k.rt.r;
+    const tot=k.frames+k.lost,pc=tot?k.lost/tot*100:0;
+    const e=$('span','','#'+(k.i+1)+' okvirji ');e.append($('b','',String(Math.max(0,k.frames))),document.createTextNode(' izgubljeni '),$('b','',k.lost+' ('+fmtD(pc,1)+' %)'));
+    parts.push(e);
+  }
+  const e=$('span','','hitrost ');e.append($('b','',fmtD(rate,1)+' okv/s'));parts.push(e);
+  lk.replaceChildren(...parts);
+  if(now-lastLog>=1000){
+    const live=ks.filter(k=>!k.c.classList.contains('stale'));
+    if(live.length){
+      lastLog=now;const v={};
+      for(const k of ks){const x=k.val.textContent;v[k.i]=k.c.classList.contains('stale')?'—':x+(k.un.textContent?' '+k.un.textContent:'')}
+      logRows.unshift({t:new Date(),v});if(logRows.length>6)logRows.pop();
+      const tb=document.getElementById('log'),hd=$('tr');hd.append($('th','','Čas'));ks.forEach(k=>hd.append($('th','','#'+(k.i+1))));
+      tb.replaceChildren(hd,...logRows.map(r=>{const tr=$('tr');tr.append($('td','',r.t.toTimeString().slice(0,8)));ks.forEach(k=>tr.append($('td','',r.v[k.i]||'—')));return tr}));
+    }
+  }
+}
+/* nastavitve */
+const ld=k=>{try{return localStorage.getItem(k)}catch(e){return null}},sv=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const cfg={theme:ld('f289-theme')||'auto',drift:ld('f289-drift')=='1'};
+const root=document.documentElement,btn=document.getElementById('setBtn'),pn=document.getElementById('panel'),th=document.getElementById('theme'),dr=document.getElementById('optDrift');
+function applyTheme(){if(cfg.theme=='light'||cfg.theme=='dark')root.setAttribute('data-theme',cfg.theme);else root.removeAttribute('data-theme');[...th.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.t==cfg.theme));Object.values(cards).forEach(spark)}
+applyTheme();dr.checked=cfg.drift;
+th.onclick=e=>{const b=e.target.closest('button');if(!b)return;cfg.theme=b.dataset.t;sv('f289-theme',cfg.theme);applyTheme()};
+dr.onchange=()=>{cfg.drift=dr.checked;sv('f289-drift',cfg.drift?'1':'0');Object.values(cards).forEach(stats)};
+btn.onclick=()=>{pn.hidden=!pn.hidden;btn.setAttribute('aria-expanded',!pn.hidden)};
+document.addEventListener('click',e=>{if(!pn.hidden&&!e.target.closest('.set')){pn.hidden=true;btn.setAttribute('aria-expanded','false')}});
+/* dekoder (prepis esp32_rx/f289.h) */
+const PRIM=['LIMBO','V AC','mV AC','V DC','mV DC','V AC,DC','V DC,AC','V AC+DC','mV AC,DC','mV DC,AC','mV AC+DC','A AC','mA AC','uA AC','A DC','mA DC','uA DC','A AC,DC','A DC,AC','A AC+DC','mA AC,DC','mA DC,AC','mA AC+DC','uA AC,DC','uA DC,AC','uA AC+DC','Temperature','Ohm','Conductance','Continuity','Capacitance','Diode','V AC LoZ','Ohm Lo','Cal V DC LoZ','Cal AD x2','Cal AD x1','Cal RMS','Cal Filter','Cal DC x5','Cal DC x10','Cal NINV','Cal ISRC','Cal COMP','Cal AC/DC','Cal V AC LoZ','Cal V AC Peak','Cal mV AC Peak','Cal Temperature'];
+const UNIT=['','V DC','V AC','V AC+DC','V','A DC','A AC','A AC+DC','A','Ohm','S','Hz','s','F','degC','degF','%','dB','dBV','dBm','CF'];
+const PREFIX={'-12':'p','-9':'n','-6':'µ','-3':'m','-2':'c','-1':'d',0:'',1:'D',2:'h',3:'k',6:'M',9:'G',12:'T'};
+const MODES=['AUTO_HOLD','AUTO_SAVE','HOLD','LPF','MIN_MAX_AVG','RECORD','REL','REL%','CAL'];
+function fdouble(v,o){const t=new DataView(new ArrayBuffer(8));t.setUint32(0,v.getUint32(o,true));t.setUint32(4,v.getUint32(o+4,true));return t.getFloat64(0)}
+function fmtTs(ts){return Number.isFinite(ts)&&ts>=1e9&&ts<=4e9?new Date(Math.floor(ts)*1000).toISOString().slice(0,19).replace('T',' '):'-'}
+function modeStr(m){if(!m)return'-';return MODES.filter((n,i)=>m&(1<<i)).join('+')||'?'}
+// Okvir: 34 B glava + 30 B na odcitek. Vrne null, ce dolzina ne ustreza.
+function decode(b){
+  if(b.length<34)return null;
+  const v=new DataView(b.buffer,b.byteOffset,b.byteLength),u=o=>v.getUint16(o,true),s=o=>v.getInt16(o,true);
+  const count=u(32);
+  if(count>32||b.length!==34+30*count)return null;
+  const prim=u(0),mode=u(28),readings=[];
+  for(let i=0;i<count;i++){
+    const o=34+30*i,unit=u(o+10),mult=s(o+12),p=PREFIX[mult],val=fdouble(v,o+2),sv=p===undefined?val:val/Math.pow(10,mult);
+    readings.push({id:u(o),u:unit<UNIT.length?(p||'')+UNIT[unit]:'unit#'+unit,dec:Math.min(6,Math.max(0,s(o+14))),st:u(o+18),v:Number.isFinite(sv)?sv:null});
+  }
+  return{func:PRIM[prim]||'fn#'+prim,auto:!!u(4),bolt:!!u(18),ts:fmtTs(fdouble(v,20)),mode,modeStr:modeStr(mode),readings};
+}
+// Paket: [0]=st. okvirja, [1]=(indeks<<4)|st. paketov, [2..]=podatki
+class Rx{
+  constructor(){this.bad=0;this.reset()}
+  reset(){this.active=false;this.parts=[]}
+  // Vrne sestavljen okvir (Uint8Array) ali null.
+  feed(d){
+    if(d.length<3){this.bad++;return null}
+    const seq=d[0],idx=d[1]>>4,total=d[1]&15;
+    if(idx===0){this.active=true;this.seq=seq;this.total=total;this.parts=[]}
+    if(!this.active||seq!==this.seq||idx!==this.parts.length){this.active=false;this.bad++;return null}
+    this.parts.push(d.slice(2));
+    if(this.parts.length!==this.total)return null;
+    this.active=false;
+    const out=new Uint8Array(this.parts.reduce((n,p)=>n+p.length,0));let o=0;
+    for(const p of this.parts){out.set(p,o);o+=p.length}
+    return out;
+  }
+}
+/* instrumenti */
+const SERVICE=0xffe0,CHARACTERISTIC=0xffe4,insts=[];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function newInst(i,label){return{i,label,conn:false,have:false,frames:0,lost:0,ft:0,fps:Array(30).fill(0),curSec:0,curCnt:0,rx:new Rx(),f:null,removed:false,busy:false}}
+function fpsRoll(t,add){
+  const sec=Math.floor(performance.now()/1000);
+  if(!t.curSec)t.curSec=sec;
+  if(sec-t.curSec>31){t.fps.fill(0);t.curCnt=0;t.curSec=sec-30}
+  while(t.curSec<sec){t.fps.shift();t.fps.push(t.curCnt);t.curCnt=0;t.curSec++}
+  if(add)t.curCnt++;
+}
+function onPacket(t,bytes){
+  const frame=t.rx.feed(bytes);
+  if(frame){
+    const f=decode(frame);
+    if(f){t.f=f;t.have=true;t.frames++;t.ft=performance.now();fpsRoll(t,true)}else t.rx.bad++;
+  }
+  t.lost=t.rx.bad;
+}
+function snapshot(){
+  const list=[...insts].sort((a,b)=>a.i-b.i);
+  return{inst:list.map(t=>{fpsRoll(t,false);return{i:t.i,label:t.label,conn:t.conn,have:t.have,frames:t.frames,lost:t.lost,ft:t.ft,fps:t.fps,fs:t.curSec-1,...t.f}})};
+}
+// Poveze in vklopi obvescanje; ob neuspehu poskusa znova, dokler instrument ni odstranjen.
+async function connect(t){
+  if(t.busy||t.conn)return;t.busy=true;
+  let wait=1000;
+  while(!t.removed&&!t.conn){
+    try{
+      const server=await t.device.gatt.connect();
+      const service=await server.getPrimaryService(SERVICE);
+      const ch=await service.getCharacteristic(CHARACTERISTIC);
+      if(t.ch)t.ch.removeEventListener('characteristicvaluechanged',t.onValue);
+      t.ch=ch;t.rx.reset();
+      ch.addEventListener('characteristicvaluechanged',t.onValue);
+      await ch.startNotifications();
+      if(t.removed){t.device.gatt.disconnect();break}
+      t.conn=t.device.gatt.connected;showError('');
+    }catch(e){
+      if(t.removed)break;
+      showError(t.label+': '+e.message+' (poskušam znova)');
+      if(t.device.gatt.connected)t.device.gatt.disconnect();
+      await sleep(wait);wait=Math.min(wait*2,8000);
+    }
+  }
+  t.busy=false;wakeLock();
+}
+function addDevice(device){
+  const old=insts.find(t=>t.device.id===device.id);
+  if(old){connect(old);return old}
+  let i=0;while(insts.some(t=>t.i===i))i++;
+  const name=device.name||'Fluke 289',same=insts.filter(t=>t.device.name===device.name).length;
+  const t=newInst(i,same?name+' ('+(same+1)+')':name);
+  t.device=device;
+  t.onValue=e=>{const v=e.target.value;onPacket(t,new Uint8Array(v.buffer,v.byteOffset,v.byteLength))};
+  t.onGone=()=>{t.conn=false;t.rx.reset();if(!t.removed)setTimeout(()=>connect(t),500)};
+  device.addEventListener('gattserverdisconnected',t.onGone);
+  insts.push(t);connect(t);
+  return t;
+}
+function removeInst(i){
+  const n=insts.findIndex(t=>t.i===i);if(n<0)return;
+  const t=insts.splice(n,1)[0];t.removed=true;
+  t.device.removeEventListener('gattserverdisconnected',t.onGone);
+  if(t.device.gatt.connected)t.device.gatt.disconnect();
+  showError('');
+  render(snapshot(),performance.now());
+}
+async function pick(){
+  showError('');
+  try{addDevice(await navigator.bluetooth.requestDevice({filters:[{namePrefix:'F289'}],optionalServices:[SERVICE]}))}
+  catch(e){
+    if(/cancel/i.test(e.message))return; // uporabnik je zaprl izbirnik
+    const ok=!navigator.bluetooth.getAvailability||await navigator.bluetooth.getAvailability().catch(()=>true);
+    showError(ok?e.message:'Računalnik nima delujočega Bluetooth vmesnika ali pa je Bluetooth izklopljen.');
+  }
+}
+// zaslon naj ostane prižgan, dokler je kaj povezanega
+let lock=null;
+async function wakeLock(){
+  if(lock||!navigator.wakeLock||document.visibilityState!=='visible'||!insts.some(t=>t.conn))return;
+  try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}catch(e){}
+}
+document.addEventListener('visibilitychange',wakeLock);
+function showError(m){const e=document.getElementById('err');e.textContent=m;e.hidden=!m}
+/* prikaz */
+const DEMO=/[?&]demo/.test(location.search);let dt=0;
+function demo(){dt++;const mm=Math.floor(dt/20)%2,c2=(dt%400)>60&&(dt%400)<320;
+  const a={i:0,label:'Fluke 289 #1',conn:true,frames:dt,ft:dt*100,fs:Math.floor(dt/10),fps:Array(30).fill(10),lost:3,rssi:-58,have:true,ts:'2026-11-25 14:32:07',func:'V AC',auto:true,bolt:false,mode:mm?16:0,modeStr:mm?'MIN_MAX_AVG':'-',readings:[{id:1,u:'V',dec:2,st:2,v:231.8+Math.sin(dt/8)*1.7+Math.sin(dt/2.3)*.5},{id:2,u:'Hz',dec:2,st:2,v:50+Math.sin(dt/5)*.07}]};
+  const b={i:1,label:'Fluke 289 #2',conn:c2,frames:dt,ft:dt*100,lost:11,rssi:c2?-74:null,have:true,ts:'2026-11-25 14:32:07',func:'Ohm',auto:true,bolt:false,mode:0,modeStr:'-',readings:[{id:1,u:'kΩ',dec:3,st:2,v:4.49+Math.sin(dt/30)*.03+dt*.0002}]};
+  return{inst:[a,b]}}
+function tick(){
+  render(DEMO?demo():snapshot(),performance.now());
+  const e=document.getElementById('conn'),n=insts.filter(t=>t.conn).length;
+  e.classList.toggle('on',DEMO||n>0);e.lastChild.textContent=DEMO?'demo':n?'BLE: '+n:'ni povezave';
+}
+const add=document.getElementById('addBtn');
+add.onclick=pick;
+if(!navigator.bluetooth&&!DEMO){add.disabled=true;showError('Ta brskalnik ne podpira Web Bluetooth. Uporabi Chrome ali Edge (Android, Windows, macOS) prek HTTPS ali localhost.')}
+addEventListener('resize',()=>Object.values(cards).forEach(spark));
+setInterval(tick,150);tick();
+</script></body></html>
