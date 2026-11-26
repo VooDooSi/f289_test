@@ -54,13 +54,14 @@ th:first-child,td:first-child{text-align:left}tr:last-child td{border:0}
 .empty{text-align:center;padding:36px 10px;color:var(--mut);border:1px dashed var(--line)}
 @media (max-width:420px){.body{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.card,.card.out{animation:none;transition:none}}
+#wakeBtn[aria-pressed=true]{border-color:var(--ok);color:var(--ok)}
 button.primary{background:var(--a1);border-color:var(--a1);color:#fff}button:disabled{opacity:.5;cursor:default}
 .err{color:var(--bad);border:1px solid currentColor;padding:6px 10px}.err[hidden]{display:none}
 .rm{padding:0 7px;line-height:17px;color:var(--mut)}
 </style></head><body>
 <div class="w">
 <header><h1>Fluke 289 <small>monitor</small></h1>
-<div class="hr"><button id="addBtn" class="primary">Dodaj instrument</button><span id="conn" class="chip"><i class="dot"></i><span>povezovanje</span></span>
+<div class="hr"><button id="addBtn" class="primary">Dodaj instrument</button><button id="wakeBtn" aria-pressed="false">Zaslon prižgan: ne</button><span id="conn" class="chip"><i class="dot"></i><span>povezovanje</span></span>
 <div class="set"><button id="setBtn" aria-expanded="false" aria-controls="panel">Nastavitve</button>
 <div class="panel" id="panel" hidden>
 <div class="r"><span>Tema</span><div class="seg" id="theme"><button data-t="auto">Auto</button><button data-t="light">Svetla</button><button data-t="dark">Temna</button></div></div>
@@ -278,7 +279,7 @@ async function connect(t){
       await sleep(wait);wait=Math.min(wait*2,8000);
     }
   }
-  t.busy=false;wakeLock();
+  t.busy=false;
 }
 function addDevice(device){
   const old=insts.find(t=>t.device.id===device.id);
@@ -310,13 +311,23 @@ async function pick(){
     showError(ok?e.message:'Računalnik nima delujočega Bluetooth vmesnika ali pa je Bluetooth izklopljen.');
   }
 }
-// zaslon naj ostane prižgan, dokler je kaj povezanega
-let lock=null;
-async function wakeLock(){
-  if(lock||!navigator.wakeLock||document.visibilityState!=='visible'||!insts.some(t=>t.conn))return;
-  try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}catch(e){}
+// gumb "Zaslon prižgan" (Screen Wake Lock); brskalnik zaklep sprosti, ko je stran skrita, zato ga ob vrnitvi obnovimo
+let lock=null,keepOn=ld('f289-wake')=='1';
+const wakeBtn=document.getElementById('wakeBtn');
+function wakeShow(){wakeBtn.setAttribute('aria-pressed',!!lock);wakeBtn.textContent='Zaslon prižgan: '+(lock?'da':'ne')}
+async function wakeSync(){
+  if(keepOn&&!lock&&navigator.wakeLock&&document.visibilityState==='visible'){
+    try{const l=await navigator.wakeLock.request('screen');
+      if(!keepOn||lock)await l.release();
+      else{lock=l;l.addEventListener('release',()=>{if(lock===l){lock=null;wakeShow()}})}
+    }catch(e){showError('Zaslona ni mogoče zadržati prižganega: '+e.message)}
+  }else if(!keepOn&&lock){const l=lock;lock=null;await l.release()}
+  wakeShow();
 }
-document.addEventListener('visibilitychange',wakeLock);
+wakeBtn.onclick=()=>{keepOn=!lock;sv('f289-wake',keepOn?'1':'0');showError('');wakeSync()};
+if(!navigator.wakeLock){wakeBtn.disabled=true;wakeBtn.title='Brskalnik tega ne podpira (potreben je HTTPS ali localhost).'}
+document.addEventListener('visibilitychange',wakeSync);
+wakeSync();
 function showError(m){const e=document.getElementById('err');e.textContent=m;e.hidden=!m}
 /* prikaz */
 const DEMO=/[?&]demo/.test(location.search);let dt=0;
