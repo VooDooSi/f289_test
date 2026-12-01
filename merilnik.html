@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="sl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Merilnik</title>
+<title>Merilnik 4-20 mA</title>
 <style>
 :root{color-scheme:light;--bg:#eef1f3;--card:#fff;--ink:#14202a;--mut:#5d6b76;--line:#d9e0e5;--grid:#e3e8ec;--a1:#0a6ea8;--a2:#c2570c;--ok:#1b8a4b;--warn:#b7791f;--bad:#c0392b;--mono:ui-monospace,"SF Mono",Consolas,"Liberation Mono",monospace}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e151b;--card:#16202a;--ink:#e6edf2;--mut:#8b9ba7;--line:#26333f;--grid:#223039;--a1:#4db3ee;--a2:#f0954d;--ok:#4cc486;--warn:#e3b04b;--bad:#ee7a6c}}
@@ -71,10 +71,15 @@ dialog select,dialog input{font:inherit;background:var(--bg);color:var(--ink);bo
 button.primary{background:var(--a1);border-color:var(--a1);color:#fff}button:disabled{opacity:.5;cursor:default}
 .err{color:var(--bad);border:1px solid currentColor;padding:6px 10px}.err[hidden]{display:none}
 .rm{padding:0 7px;line-height:17px;color:var(--mut)}
+.trbar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:6px}
+.trbar label{display:inline-flex;gap:4px;align-items:center;font-size:12px}
+.trbar input[type=number]{width:72px;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:2px 4px}
+#trend{height:300px;cursor:grab;touch-action:pan-y}
+.leg{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:12px;margin-top:4px}.leg i{display:inline-block;width:18px;border-top:2px solid;vertical-align:middle;margin-right:5px}
 </style></head><body>
 <div class="w">
-<header><h1>Merilnik <small>Fluke 289 + 4-20 mA</small></h1>
-<div class="hr"><button id="addBtn" class="primary">Dodaj instrument</button><button id="capBtn" disabled>Zajemi</button><button id="logBtn">Loger</button><button id="wakeBtn" aria-pressed="false">Zaslon prižgan: ne</button><span id="conn" class="chip"><i class="dot"></i><span>povezovanje</span></span>
+<header><h1>Merilnik <small>4-20 mA</small></h1>
+<div class="hr"><button id="addBtn" class="primary">Dodaj merilnik</button><button id="syncBtn" title="Postavi skupni čas t = 0 za vse merilnike">Sync (t = 0)</button><span id="syncInfo" class="chip mono" hidden></span><button id="capBtn" disabled>Zajemi</button><button id="logBtn">Loger</button><button id="wakeBtn" aria-pressed="false">Zaslon prižgan: ne</button><span id="conn" class="chip"><i class="dot"></i><span>povezovanje</span></span>
 <div class="set"><button id="setBtn" aria-expanded="false" aria-controls="panel">Nastavitve</button>
 <div class="panel" id="panel" hidden>
 <div class="r"><span>Tema</span><div class="seg" id="theme"><button data-t="auto">Auto</button><button data-t="light">Svetla</button><button data-t="dark">Temna</button></div></div>
@@ -82,15 +87,23 @@ button.primary{background:var(--a1);border-color:var(--a1);color:#fff}button:dis
 </div></div></div></header>
 <div id="recbar" class="recbar" hidden><span><i></i><span id="rectext" role="status"></span></span><button id="recStop">Ustavi</button></div>
 <div id="err" class="err" role="alert" hidden></div>
-<div id="empty" class="empty">Ni povezanih instrumentov. Klikni »Dodaj instrument«.</div>
+<div id="empty" class="empty">Ni povezanih merilnikov. Klikni »Dodaj merilnik«.</div>
 <div class="meters" id="meters"></div>
+<div class="card box" id="trbox" hidden>
+<div class="trbar"><span class="lbl">Trend</span>
+<span class="hr"><button id="trOut" title="Oddalji čas">−</button><span class="mono" id="trSpan"></span><button id="trIn" title="Približaj čas">+</button><button id="trAll">Vse</button><button id="trLive">V živo</button></span>
+<label><input type="checkbox" id="trShowP" checked>tlak</label><label><input type="checkbox" id="trShowI" checked>tok</label>
+<label>leva os (tlak)<input type="number" step="any" id="trPmin" placeholder="auto"><input type="number" step="any" id="trPmax" placeholder="auto"></label>
+<label>desna os (mA)<input type="number" step="any" id="trImin" placeholder="auto"><input type="number" step="any" id="trImax" placeholder="auto"></label>
+<button id="trClear">Počisti</button></div>
+<canvas id="trend" aria-label="Trend tlaka in toka"></canvas><div class="leg" id="trLeg"></div></div>
 <div class="card box link" id="link" hidden></div>
 <div class="card box" id="capbox" hidden><div class="hd" style="margin-bottom:2px"><span class="lbl">Zajete vrednosti</span><div class="hr"><span class="lbl" id="capCount"></span><button id="capCsv">Izvozi CSV</button><button id="capClear">Počisti</button></div></div><div class="tw cap"><table id="capt"></table></div></div>
 <div class="card box" id="datbox" hidden><div class="hd" style="margin-bottom:2px"><span class="lbl">Log</span><div class="hr"><span class="lbl" id="datCount"></span><button id="datCsv">Izvozi CSV</button><button id="datClear">Počisti</button></div></div><div class="tw cap"><table id="datt"></table></div></div>
-<details class="card box" id="fpsbox" hidden><summary><span class="lbl">Okvirji na sekundo · zadnjih 30 s</span></summary><div class="tw"><table id="fpst"></table></div></details>
+<details class="card box" id="fpsbox" hidden><summary><span class="lbl">Vzorci na sekundo · zadnjih 30 s</span></summary><div class="tw"><table id="fpst"></table></div></details>
 <details class="card box" id="logbox" hidden><summary><span class="lbl">Dnevnik odčitkov · zadnjih 6</span></summary><div class="tw"><table id="log"></table></div></details>
 </div>
-<dialog id="rngdlg"><h2>Območje 4-20 mA</h2>
+<dialog id="rngdlg"><h2>Skaliranje 4-20 mA</h2>
 <fieldset>
 <label>Vrednost pri 4 mA<input type="number" id="rngLo" step="any"></label>
 <label>Vrednost pri 20 mA<input type="number" id="rngHi" step="any"></label>
@@ -100,33 +113,43 @@ button.primary{background:var(--a1);border-color:var(--a1);color:#fff}button:dis
 <p>Nastavi enako kot v pretvorniku (linearen izhod). Shrani se za to napravo v tem brskalniku.</p>
 <div class="hr end"><button id="rngCancel">Zapri</button><button id="rngOk" class="primary">Shrani</button></div>
 </dialog>
+<dialog id="caldlg"><h2>Kalibracija <span id="calName"></span></h2>
+<p id="calState"></p>
+<fieldset>
+<label>1. točka: simuliran tok (mA)<input type="number" id="calRef1" step="any" value="4"></label>
+<div class="hr"><button id="calGet1">Zajemi 1. točko</button><span class="lbl" id="calVal1"></span></div>
+<label>2. točka: simuliran tok (mA)<input type="number" id="calRef2" step="any" value="20"></label>
+<div class="hr"><button id="calGet2">Zajemi 2. točko</button><span class="lbl" id="calVal2"></span></div>
+</fieldset>
+<p id="calMsg" role="status">Nastavi tok na kalibratorju, počakaj, da se umiri, in zajemi točko (2 s).</p>
+<div class="hr end"><button id="calReset">Izbriši iz čipa</button><button id="calClose">Zapri</button><button id="calSave" class="primary" disabled>Shrani v čip</button></div>
+</dialog>
 <dialog id="logdlg"><h2>Loger</h2>
 <fieldset id="logFields">
-<label>Interval vzorčenja<select id="logInt"><option value="0">vsak prejeti okvir</option><option value="100">0,1 s</option><option value="500">0,5 s</option><option value="1000" selected>1 s</option><option value="2000">2 s</option><option value="5000">5 s</option><option value="10000">10 s</option><option value="30000">30 s</option><option value="60000">1 min</option><option value="300000">5 min</option></select></label>
+<label>Interval vzorčenja<select id="logInt"><option value="0">vsak vzorec (50 ms)</option><option value="100">0,1 s</option><option value="500">0,5 s</option><option value="1000" selected>1 s</option><option value="2000">2 s</option><option value="5000">5 s</option><option value="10000">10 s</option><option value="30000">30 s</option><option value="60000">1 min</option><option value="300000">5 min</option></select></label>
 <label>Začni čez (s)<input type="number" id="logDelay" min="0" step="1" value="0"></label>
 <label>Trajanje<span><input type="number" id="logLen" min="0" step="any" placeholder="brez omejitve"><select id="logUnit"><option value="1">s</option><option value="60" selected>min</option><option value="3600">h</option></select></span></label>
 <label>Drži zaslon prižgan<input type="checkbox" id="logWake" checked></label>
 </fieldset>
-<p>Zapisujejo se vsi odčitki vseh povezanih instrumentov. Stran naj ostane odprta in v ospredju.</p>
+<p>Zapisujejo se vsi odčitki vseh povezanih merilnikov. Stran naj ostane odprta in v ospredju.</p>
 <div class="hr end"><button id="logCancel">Zapri</button><button id="logGo" class="primary">Začni logiranje</button></div>
 </dialog>
 <script>
 const W=60000,cards={},logRows=[];let lastLog=0;
 const $=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const ST={0:'INACTIVE',1:'INVALID',3:'---',4:'DISCHARGE',5:'OL',6:'-OL',7:'OPEN-TC'};
 const cm=s=>s.replace('.',',');
 function fmtD(v,d){return cm(v.toFixed(d))}
-function fmt(r){if(ST[r.st])return ST[r.st];if(r.v==null)return'—';return fmtD(r.v,r.dec)}
+function fmt(r){return r.bad?'---':fmtD(r.v,r.dec)}
 function build(i,label){
   const c=$('div','card c'+(i%2+1));
-  c.innerHTML='<div class="hd"><span class="lbl"><b class="nm"></b> <span class="fn"></span></span><div class="hr"><div class="chips"></div><button class="rm" title="Odstrani instrument" aria-label="Odstrani instrument">×</button></div></div>'+
-   '<div class="body"><div><div class="big"><span class="val">—</span> <small class="un"></small></div><div class="sec"><b class="sv"></b> <span class="su"></span></div></div><canvas></canvas><div class="stats"></div><div class="tm"></div></div>';
+  c.innerHTML='<div class="hd"><span class="lbl"><b class="nm"></b> <span class="fn"></span></span><div class="hr"><div class="chips"></div><button class="rm" title="Odstrani merilnik" aria-label="Odstrani merilnik">×</button></div></div>'+
+   '<div class="body"><div><div class="big"><span class="val">—</span> <small class="un"></small></div><div class="sec"><b class="sv"></b> <span class="su"></span></div></div><canvas></canvas><div class="stats"></div></div>';
   c.querySelector('.nm').textContent=label;
   c.querySelector('.rm').onclick=()=>removeInst(i);
   document.getElementById('meters').append(c);
   const q=s=>c.querySelector(s);
-  return cards[i]={i,c,fn:q('.fn'),chips:q('.chips'),val:q('.val'),un:q('.un'),sv:q('.sv'),su:q('.su'),cv:q('canvas'),stats:q('.stats'),tm:q('.tm'),
-    hist:[],frames:-1,seen:0,func:'',hlast:-1,lost:0,rt:{f:0,t:0,r:0},dec:2,u:''};
+  return cards[i]={i,c,fn:q('.fn'),chips:q('.chips'),val:q('.val'),un:q('.un'),sv:q('.sv'),su:q('.su'),cv:q('canvas'),stats:q('.stats'),
+    hist:[],frames:-1,seen:0,key:'',hlast:-1,lost:0,rt:{f:0,t:0,r:0},dec:2,u:''};
 }
 function drop(k){delete cards[k.i];k.c.classList.add('out');setTimeout(()=>k.c.remove(),320)}
 function spark(k){
@@ -159,35 +182,21 @@ function render(d,now){
   for(const t of d.inst){
     present[t.i]=1;
     let k=cards[t.i];
-    if(!k)k=build(t.i,t.label);
-    if(t.p420&&!k.rngBtn){k.rngBtn=$('button','rm','Območje');k.rngBtn.onclick=()=>editRange(t.i);k.chips.after(k.rngBtn)}
+    if(!k){k=build(t.i,t.label);k.rngBtn=$('button','','Skaliranje');k.rngBtn.onclick=()=>editRange(t.i);const cb=$('button','','Kalibracija');cb.onclick=()=>editCal(t.i);k.chips.after(k.rngBtn,cb)}
     k.ft=t.ft;k.fps=t.fps;k.fs=t.fs;if(t.frames!==k.frames){k.frames=t.frames;k.seen=now}
     const live=t.conn&&t.have&&(now-k.seen)<=4000;
     k.c.classList.toggle('stale',!live);
     k.lost=t.lost;
-    const r=t.readings&&t.readings[0],s=t.readings&&t.readings[1];
-    k.fn.textContent=live?t.func:(t.conn?'ni podatkov':'povezujem …');
-    if(t.have){
-      k.val.textContent=r?fmt(r):'—';k.un.textContent=r&&r.st==2?r.u:'';
-      k.sv.textContent=s?fmt(s):'';k.su.textContent=s&&s.st==2?s.u:'';
-      k.tm.textContent=t.ts&&t.ts!=='-'?'čas instrumenta: '+t.ts:'';
-      const mods=t.mode?t.modeStr.split('+'):[];
-      if(t.p420){
-        k.chips.replaceChildren(sigChip(t),chip(t.rng.lo+' … '+t.rng.hi+' '+t.rng.unit),...(t.state?[chip(t.state,'bad')]:[]));
-        const key=t.func+t.rng.lo+'/'+t.rng.hi+t.rng.unit+t.rng.dec;
-        if(key!==k.func){k.func=key;t.pts.length=0}
-        k.dec=t.rng.dec;k.u=t.rng.unit;k.hist=t.pts;
-        if(k.hlast!==t.frames){k.hlast=t.frames;stats(k);spark(k)}
-        continue;
-      }
-      k.chips.replaceChildren(sigChip(t),chip(t.auto?'AUTO':'MANUAL',t.auto?'hi':''),...mods.map(x=>chip(x,'hi')),...(t.bolt?[chip('VISOKA NAPETOST','warn')]:[]));
-      if(t.func!==k.func){k.func=t.func;k.hist=[];k.hlast=-1}
-      if(r&&r.st==2&&r.v!=null&&k.hlast!==t.frames){
-        k.hlast=t.frames;k.dec=r.dec;k.u=r.u;k.hist.push({t:now,v:r.v});
-        while(k.hist[0].t<now-W)k.hist.shift();
-        stats(k);spark(k);
-      }
-    }else{k.chips.replaceChildren(sigChip(t))}
+    k.fn.textContent=live?'4-20 mA':(t.conn?'ni podatkov':'povezujem …');
+    if(!t.have){k.chips.replaceChildren(sigChip(t));continue}
+    const[r,s]=t.readings;
+    k.val.textContent=fmt(r);k.un.textContent=r.bad?'':r.u;
+    k.sv.textContent=fmt(s);k.su.textContent=s.u;
+    k.chips.replaceChildren(sigChip(t),chip(t.rng.lo+' … '+t.rng.hi+' '+t.rng.unit),...(t.state?[chip(t.state,'bad')]:[]));
+    const key=t.rng.lo+'/'+t.rng.hi+t.rng.unit+t.rng.dec;
+    if(key!==k.key){k.key=key;t.pts.length=0}
+    k.dec=t.rng.dec;k.hist=t.pts;
+    if(k.hlast!==t.frames){k.hlast=t.frames;stats(k);spark(k)}
   }
   for(const i in cards)if(!present[i])drop(cards[i]);
   summary(now);
@@ -214,10 +223,10 @@ function summary(now){
     if(k.ft-k.rt.t>=2000||k.ft<k.rt.t){if(k.rt.t&&k.ft>k.rt.t)k.rt.r=(k.frames-k.rt.f)/((k.ft-k.rt.t)/1000);k.rt.f=k.frames;k.rt.t=k.ft}
     rate+=k.rt.r;
     const tot=k.frames+k.lost,pc=tot?k.lost/tot*100:0;
-    const e=$('span','','#'+(k.i+1)+' okvirji ');e.append($('b','',String(Math.max(0,k.frames))),document.createTextNode(' izgubljeni '),$('b','',k.lost+' ('+fmtD(pc,1)+' %)'));
+    const e=$('span','','#'+(k.i+1)+' vzorci ');e.append($('b','',String(Math.max(0,k.frames))),document.createTextNode(' izgubljeni '),$('b','',k.lost+' ('+fmtD(pc,1)+' %)'));
     parts.push(e);
   }
-  const e=$('span','','hitrost ');e.append($('b','',fmtD(rate,1)+' okv/s'));parts.push(e);
+  const e=$('span','','hitrost ');e.append($('b','',fmtD(rate,1)+' vz/s'));parts.push(e);
   lk.replaceChildren(...parts);
   if(now-lastLog>=1000){
     const live=ks.filter(k=>!k.c.classList.contains('stale'));
@@ -240,45 +249,6 @@ th.onclick=e=>{const b=e.target.closest('button');if(!b)return;cfg.theme=b.datas
 dr.onchange=()=>{cfg.drift=dr.checked;sv('f289-drift',cfg.drift?'1':'0');Object.values(cards).forEach(stats)};
 btn.onclick=()=>{pn.hidden=!pn.hidden;btn.setAttribute('aria-expanded',!pn.hidden)};
 document.addEventListener('click',e=>{if(!pn.hidden&&!e.target.closest('.set')){pn.hidden=true;btn.setAttribute('aria-expanded','false')}});
-/* dekoder (prepis esp32_rx/f289.h) */
-const PRIM=['LIMBO','V AC','mV AC','V DC','mV DC','V AC,DC','V DC,AC','V AC+DC','mV AC,DC','mV DC,AC','mV AC+DC','A AC','mA AC','uA AC','A DC','mA DC','uA DC','A AC,DC','A DC,AC','A AC+DC','mA AC,DC','mA DC,AC','mA AC+DC','uA AC,DC','uA DC,AC','uA AC+DC','Temperature','Ohm','Conductance','Continuity','Capacitance','Diode','V AC LoZ','Ohm Lo','Cal V DC LoZ','Cal AD x2','Cal AD x1','Cal RMS','Cal Filter','Cal DC x5','Cal DC x10','Cal NINV','Cal ISRC','Cal COMP','Cal AC/DC','Cal V AC LoZ','Cal V AC Peak','Cal mV AC Peak','Cal Temperature'];
-const UNIT=['','V DC','V AC','V AC+DC','V','A DC','A AC','A AC+DC','A','Ohm','S','Hz','s','F','degC','degF','%','dB','dBV','dBm','CF'];
-const PREFIX={'-12':'p','-9':'n','-6':'µ','-3':'m','-2':'c','-1':'d',0:'',1:'D',2:'h',3:'k',6:'M',9:'G',12:'T'};
-const MODES=['AUTO_HOLD','AUTO_SAVE','HOLD','LPF','MIN_MAX_AVG','RECORD','REL','REL%','CAL'];
-function fdouble(v,o){const t=new DataView(new ArrayBuffer(8));t.setUint32(0,v.getUint32(o,true));t.setUint32(4,v.getUint32(o+4,true));return t.getFloat64(0)}
-function fmtTs(ts){return Number.isFinite(ts)&&ts>=1e9&&ts<=4e9?new Date(Math.floor(ts)*1000).toISOString().slice(0,19).replace('T',' '):'-'}
-function modeStr(m){if(!m)return'-';return MODES.filter((n,i)=>m&(1<<i)).join('+')||'?'}
-// Okvir: 34 B glava + 30 B na odcitek. Vrne null, ce dolzina ne ustreza.
-function decode(b){
-  if(b.length<34)return null;
-  const v=new DataView(b.buffer,b.byteOffset,b.byteLength),u=o=>v.getUint16(o,true),s=o=>v.getInt16(o,true);
-  const count=u(32);
-  if(count>32||b.length!==34+30*count)return null;
-  const prim=u(0),mode=u(28),readings=[];
-  for(let i=0;i<count;i++){
-    const o=34+30*i,unit=u(o+10),mult=s(o+12),p=PREFIX[mult],val=fdouble(v,o+2),sv=p===undefined?val:val/Math.pow(10,mult);
-    readings.push({id:u(o),u:unit<UNIT.length?(p||'')+UNIT[unit]:'unit#'+unit,dec:Math.min(6,Math.max(0,s(o+14))),st:u(o+18),v:Number.isFinite(sv)?sv:null});
-  }
-  return{func:PRIM[prim]||'fn#'+prim,auto:!!u(4),bolt:!!u(18),ts:fmtTs(fdouble(v,20)),mode,modeStr:modeStr(mode),readings};
-}
-// Paket: [0]=st. okvirja, [1]=(indeks<<4)|st. paketov, [2..]=podatki
-class Rx{
-  constructor(){this.bad=0;this.reset()}
-  reset(){this.active=false;this.parts=[]}
-  // Vrne sestavljen okvir (Uint8Array) ali null.
-  feed(d){
-    if(d.length<3){this.bad++;return null}
-    const seq=d[0],idx=d[1]>>4,total=d[1]&15;
-    if(idx===0){this.active=true;this.seq=seq;this.total=total;this.parts=[]}
-    if(!this.active||seq!==this.seq||idx!==this.parts.length){this.active=false;this.bad++;return null}
-    this.parts.push(d.slice(2));
-    if(this.parts.length!==this.total)return null;
-    this.active=false;
-    const out=new Uint8Array(this.parts.reduce((n,p)=>n+p.length,0));let o=0;
-    for(const p of this.parts){out.set(p,o);o+=p.length}
-    return out;
-  }
-}
 /* 4-20 mA (p420_ble): [0]=0xA4, [1]=n, n x {u32 t_ms, u16 uA, u16 ADC*16} */
 function decode420(b){
   if(b.length<2||b[0]!==0xA4||b.length!==2+8*b[1])return null;
@@ -303,19 +273,24 @@ function sampleTime(t,samples,now){
   t.lastMs=last;
 }
 function on420(t,bytes){
+  if(bytes.length===10&&bytes[0]===0xA5){
+    const v=new DataView(bytes.buffer,bytes.byteOffset,10);
+    t.cal={st:bytes[1],p:[2,4,6,8].map(o=>v.getUint16(o,true))};calShow(t);return;
+  }
   const samples=decode420(bytes);
-  if(!samples||!samples.length){t.rx.bad++;t.lost=t.rx.bad;return}
+  if(!samples||!samples.length){t.lost++;return}
   const now=Date.now(),perf=performance.now(),prev=t.lastMs;
   sampleTime(t,samples,now);
   let expect=prev==null||samples[0].ms<prev?null:prev+50;
   for(const s of samples){
+    if(t.grab)t.grab(s.raw);
     if(expect!=null&&s.ms>expect+25)t.lost+=Math.round((s.ms-expect)/50);
     expect=s.ms+50;
     const g=t.rng,mA=s.uA/1000,state=loopState(s),p=g.lo+(mA-4)/16*(g.hi-g.lo),when=s.ms+t.off;
     const bad=state==='ZANKA PREKINJENA'||state==='NASIČENJE';
-    t.f={func:'4-20 mA',auto:false,bolt:false,ts:'-',mode:0,modeStr:'-',state,readings:[
-      {id:1,u:g.unit,dec:g.dec,st:bad?1:2,v:p},{id:2,u:'mA',dec:3,st:2,v:mA}]};
+    t.f={state,readings:[{u:g.unit,dec:g.dec,bad,v:p},{u:'mA',dec:3,v:mA}]};
     t.have=true;t.frames++;t.ft=perf;fpsRoll(t,true);
+    t.tr.push({t:when,i:bad?null:mA});if(t.tr.length>TR_MAX+1000)t.tr.splice(0,1000);
     if(!bad){const x=perf-(now-when);t.pts.push({t:x,v:p});while(t.pts[0].t<x-W)t.pts.shift()}
     logFrame(t,when);
   }
@@ -323,7 +298,7 @@ function on420(t,bytes){
 /* instrumenti */
 const SERVICE=0xffe0,CHARACTERISTIC=0xffe4,insts=[];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function newInst(i,label){return{i,label,conn:false,have:false,frames:0,lost:0,ft:0,fps:Array(30).fill(0),curSec:0,curCnt:0,rx:new Rx(),f:null,removed:false,busy:false}}
+function newInst(i,label){return{i,label,conn:false,have:false,frames:0,lost:0,ft:0,fps:Array(30).fill(0),curSec:0,curCnt:0,f:null,pts:[],tr:[],off:null,lastMs:null,rng:{...RNG_DEF},removed:false,busy:false}}
 function fpsRoll(t,add){
   const sec=Math.floor(performance.now()/1000);
   if(!t.curSec)t.curSec=sec;
@@ -331,18 +306,9 @@ function fpsRoll(t,add){
   while(t.curSec<sec){t.fps.shift();t.fps.push(t.curCnt);t.curCnt=0;t.curSec++}
   if(add)t.curCnt++;
 }
-function onPacket(t,bytes){
-  if(t.p420){on420(t,bytes);return}
-  const frame=t.rx.feed(bytes);
-  if(frame){
-    const f=decode(frame);
-    if(f){t.f=f;t.have=true;t.frames++;t.ft=performance.now();fpsRoll(t,true);logFrame(t)}else t.rx.bad++;
-  }
-  t.lost=t.rx.bad;
-}
 function snapshot(){
   const list=[...insts].sort((a,b)=>a.i-b.i);
-  return{inst:list.map(t=>{fpsRoll(t,false);return{i:t.i,label:t.label,p420:t.p420,pts:t.pts,rng:t.rng,conn:t.conn,have:t.have,frames:t.frames,lost:t.lost,ft:t.ft,fps:t.fps,fs:t.curSec-1,...t.f}})};
+  return{inst:list.map(t=>{fpsRoll(t,false);return{i:t.i,label:t.label,pts:t.pts,tr:t.tr,rng:t.rng,conn:t.conn,have:t.have,frames:t.frames,lost:t.lost,ft:t.ft,fps:t.fps,fs:t.curSec-1,...t.f}})};
 }
 // Poveze in vklopi obvescanje; ob neuspehu poskusa znova, dokler instrument ni odstranjen.
 async function connect(t){
@@ -354,7 +320,7 @@ async function connect(t){
       const service=await server.getPrimaryService(SERVICE);
       const ch=await service.getCharacteristic(CHARACTERISTIC);
       if(t.ch)t.ch.removeEventListener('characteristicvaluechanged',t.onValue);
-      t.ch=ch;t.rx.reset();
+      t.ch=ch;t.cmd=await service.getCharacteristic(0xffe1);
       ch.addEventListener('characteristicvaluechanged',t.onValue);
       await ch.startNotifications();
       if(t.removed){t.device.gatt.disconnect();break}
@@ -372,12 +338,11 @@ function addDevice(device){
   const old=insts.find(t=>t.device.id===device.id);
   if(old){connect(old);return old}
   let i=0;while(insts.some(t=>t.i===i))i++;
-  const name=device.name||'Fluke 289',p420=name.startsWith('P420'),same=insts.filter(t=>t.device.name===device.name).length;
+  const name=device.name||'P420',same=insts.filter(t=>t.device.name===device.name).length;
   const t=newInst(i,same?name+' ('+(same+1)+')':name);
-  t.device=device;t.p420=p420;
-  if(p420){t.rng=loadRange(name);t.pts=[];t.off=null;t.lastMs=null}
-  t.onValue=e=>{const v=e.target.value;onPacket(t,new Uint8Array(v.buffer,v.byteOffset,v.byteLength))};
-  t.onGone=()=>{t.conn=false;t.rx.reset();t.off=null;t.lastMs=null;if(!t.removed)setTimeout(()=>connect(t),500)};
+  t.device=device;t.rng=loadRange(name);
+  t.onValue=e=>{const v=e.target.value;on420(t,new Uint8Array(v.buffer,v.byteOffset,v.byteLength))};
+  t.onGone=()=>{t.conn=false;t.off=null;t.lastMs=null;if(!t.removed)setTimeout(()=>connect(t),500)};
   device.addEventListener('gattserverdisconnected',t.onGone);
   insts.push(t);connect(t);
   return t;
@@ -392,7 +357,7 @@ function removeInst(i){
 }
 async function pick(){
   showError('');
-  try{addDevice(await navigator.bluetooth.requestDevice({filters:[{namePrefix:'F289'},{namePrefix:'P420'}],optionalServices:[SERVICE]}))}
+  try{addDevice(await navigator.bluetooth.requestDevice({filters:[{namePrefix:'P420'}],optionalServices:[SERVICE]}))}
   catch(e){
     if(/cancel/i.test(e.message))return; // uporabnik je zaprl izbirnik
     const ok=!navigator.bluetooth.getAvailability||await navigator.bluetooth.getAvailability().catch(()=>true);
@@ -426,25 +391,182 @@ function editRange(i){
 }
 rng('rngCancel').onclick=()=>rng('rngdlg').close();
 rng('rngOk').onclick=()=>{
-  if(logRun){showError('Območja med logiranjem ni mogoče spreminjati.');rng('rngdlg').close();return}
+  if(logRun){showError('Skaliranja med logiranjem ni mogoče spreminjati.');rng('rngdlg').close();return}
   const lo=rng('rngLo').valueAsNumber,hi=rng('rngHi').valueAsNumber;
   if(!Number.isFinite(lo)||!Number.isFinite(hi)||lo===hi)return;
   rngInst.rng={lo,hi,unit:rng('rngUnit').value.trim(),dec:Math.min(6,Math.max(0,Math.round(Number(rng('rngDec').value)||0)))};
   sv('mer-range-'+rngInst.device.name,JSON.stringify(rngInst.rng));
   rng('rngdlg').close();
 };
+/* kalibracija: dve tocki (surova vrednost ADC*16 pri znanem toku), shranjeni v cipu */
+let calInst=null,calPts=[null,null],calSent=null;
+const el=id=>document.getElementById(id);
+const calText=t=>!t.cal?'Stanje v čipu: še ni podatka (potreben je nov firmware).'
+  :t.cal.st===1?'V čipu je shranjena kalibracija: '+fmtD(t.cal.p[1]/1000,3)+' in '+fmtD(t.cal.p[3]/1000,3)+' mA.'
+  :t.cal.st===2?'Čip javlja napako pri shranjevanju.':'V čipu ni shranjene kalibracije (velja privzeta iz firmwara).';
+function calShow(t){
+  if(t!==calInst)return;
+  el('calState').textContent=calText(t);
+  if(calSent&&t.cal){
+    const ok=calSent==='R'?t.cal.st===0:t.cal.st===1&&t.cal.p.join()===calSent;
+    if(ok){el('calMsg').textContent=calSent==='R'?'Kalibracija izbrisana.':'Shranjeno v čip. Preveri še vmesno točko, npr. 12 mA.';calSent=null}
+    else if(t.cal.st===2){el('calMsg').textContent='Shranjevanje ni uspelo.';calSent=null}
+  }
+}
+function editCal(i){
+  calInst=insts.find(t=>t.i===i);if(!calInst)return;
+  calPts=[null,null];calSent=null;el('calName').textContent=calInst.label;
+  el('calVal1').textContent=el('calVal2').textContent='';el('calSave').disabled=true;
+  el('calMsg').textContent='Nastavi tok na kalibratorju, počakaj, da se umiri, in zajemi točko (2 s).';
+  calShow(calInst);el('caldlg').showModal();
+}
+function calGrab(n){
+  const t=calInst,a=[],msg=el('calMsg');
+  if(logRun){msg.textContent='Med logiranjem kalibracija ni mogoča.';return}
+  if(!t.conn){msg.textContent='Merilnik ni povezan.';return}
+  const mA=el('calRef'+(n+1)).valueAsNumber;
+  if(!(mA>=0&&mA<=23)){msg.textContent='Vpiši tok v mA.';return}
+  calPts[n]=null;el('calVal'+(n+1)).textContent='';el('calSave').disabled=true;
+  el('calGet1').disabled=el('calGet2').disabled=true;msg.textContent='Zajemam …';
+  const done=text=>{t.grab=null;clearTimeout(timer);el('calGet1').disabled=el('calGet2').disabled=false;msg.textContent=text};
+  const timer=setTimeout(()=>done('Ni dovolj vzorcev. Preveri povezavo.'),6000);
+  t.grab=raw=>{
+    a.push(raw);if(a.length<40)return;
+    const av=a.reduce((x,y)=>x+y,0)/a.length,sd=Math.sqrt(a.reduce((x,y)=>x+(y-av)**2,0)/a.length);
+    if(sd>100)return done('Signal ni miren. Počakaj in zajemi znova.');
+    if(av>=4090*16||av<16*16)return done('Vhod je zunaj območja ADC. Preveri vezavo.');
+    calPts[n]={raw:Math.round(av),uA:Math.round(mA*1000)};
+    el('calVal'+(n+1)).textContent='ADC '+fmtD(av/16,1)+' (σ '+fmtD(sd/16,1)+')';
+    el('calSave').disabled=!(calPts[0]&&calPts[1]);
+    done('Točka '+(n+1)+' zajeta.');
+  };
+}
+async function calWrite(bytes,expect){
+  try{
+    if(!calInst.conn||!calInst.cmd)throw new Error('merilnik ni povezan');
+    calSent=expect;el('calMsg').textContent='Pošiljam …';
+    await calInst.cmd.writeValueWithResponse(bytes);
+  }catch(e){calSent=null;el('calMsg').textContent='Pošiljanje ni uspelo: '+e.message}
+}
+el('calGet1').onclick=()=>calGrab(0);
+el('calGet2').onclick=()=>calGrab(1);
+el('calSave').onclick=()=>{
+  const[a,b]=[...calPts].sort((x,y)=>x.uA-y.uA);
+  if(!(b.uA>a.uA+4000&&b.raw>a.raw+5000)){el('calMsg').textContent='Točki morata biti narazen vsaj 4 mA in se ujemati z vrstnim redom toka.';return}
+  const p=[a.raw,a.uA,b.raw,b.uA],buf=new Uint8Array(9),v=new DataView(buf.buffer);
+  buf[0]=67;p.forEach((x,j)=>v.setUint16(1+2*j,x,true));
+  calWrite(buf,p.join());
+};
+el('calReset').onclick=()=>{if(confirm('Izbrišem kalibracijo iz čipa?'))calWrite(new Uint8Array([82]),'R')};
+el('calClose').onclick=()=>el('caldlg').close();
+el('caldlg').addEventListener('close',()=>{if(calInst)calInst.grab=null;el('calGet1').disabled=el('calGet2').disabled=false});
+/* trend: tlak (leva os, polna crta) in tok (desna os, crtkana) vseh merilnikov; kolesce = povecava, vlecenje = premik */
+const TR_MAX=72000,TR_SPANS=[5,10,20,30,60,120,300,600,1200,1800,3600]; // 72000 vzorcev = 1 h
+const trCv=document.getElementById('trend'),tq=id=>document.getElementById(id);
+let trSpan=60,trEnd=0,trDrag=null; // trEnd=0: v zivo
+const trList=()=>DEMO?(lastData?lastData.inst:[]):[...insts].sort((a,b)=>a.i-b.i);
+function trZoom(dir,frac=1){
+  const n=Math.min(TR_SPANS.length-1,Math.max(0,TR_SPANS.indexOf(trSpan)+dir)),ns=TR_SPANS[n];
+  if(trEnd)trEnd+=(ns-trSpan)*1000*(1-frac); // tocka pod kazalcem ostane na mestu
+  trSpan=ns;trDraw();
+}
+function trTicks(mn,mx,n){
+  const raw=(mx-mn)/n,m=10**Math.floor(Math.log10(raw)),st=[1,2,5,10].map(x=>x*m).find(x=>x>=raw),out=[];
+  for(let v=Math.ceil(mn/st)*st;v<=mx+st*1e-6;v+=st)out.push(v);
+  return{out,dec:Math.max(0,-Math.floor(Math.log10(st)+1e-9))};
+}
+function trRange(lo,hi,mnId,mxId){
+  if(!(lo<=hi)){lo=0;hi=1}
+  const pad=(hi-lo)*.08||Math.max(Math.abs(hi)*.01,.05);lo-=pad;hi+=pad;
+  const a=tq(mnId).valueAsNumber,b=tq(mxId).valueAsNumber;
+  if(Number.isFinite(a))lo=a;if(Number.isFinite(b))hi=b;
+  return hi>lo?[lo,hi]:[lo,lo+1];
+}
+function trDraw(){
+  const list=trList(),box=tq('trbox');box.hidden=!list.length;if(!list.length)return;
+  const showP=tq('trShowP').checked,showI=tq('trShowI').checked,t1=trEnd||Date.now(),t0=t1-trSpan*1000;
+  tq('trSpan').textContent=trSpan<60?trSpan+' s':trSpan/60+' min';tq('trLive').disabled=!trEnd;
+  const d=window.devicePixelRatio||1,w=trCv.clientWidth,h=trCv.clientHeight;if(!w)return;
+  trCv.width=w*d;trCv.height=h*d;const g=trCv.getContext('2d');g.scale(d,d);
+  const cs=getComputedStyle(document.documentElement),col=k=>cs.getPropertyValue(k).trim(),colors=['--a1','--a2','--ok','--warn'].map(col);
+  const L=52,R=44,T=14,B=18,pw=w-L-R,ph=h-T-B,X=t=>L+(t-t0)/(t1-t0)*pw;
+  const toP=(m,mA)=>m.rng.lo+(mA-4)/16*(m.rng.hi-m.rng.lo);
+  // vidni del in meje
+  let ilo=Infinity,ihi=-Infinity,plo=Infinity,phi=-Infinity;
+  const vis=list.map(m=>{
+    const a=m.tr;let lo=0,hi=a.length;while(lo<hi){const c=(lo+hi)>>1;if(a[c].t<t0)lo=c+1;else hi=c}
+    const out=[];for(let j=lo;j<a.length&&a[j].t<=t1;j++){const q=a[j];out.push(q);if(q.i!=null){const v=toP(m,q.i);if(q.i<ilo)ilo=q.i;if(q.i>ihi)ihi=q.i;if(v<plo)plo=v;if(v>phi)phi=v}}
+    return out;
+  });
+  const P=trRange(plo,phi,'trPmin','trPmax'),I=trRange(ilo,ihi,'trImin','trImax');
+  const Y=(v,r)=>T+ph-(v-r[0])/(r[1]-r[0])*ph;
+  g.font='11px ui-sans-serif,system-ui,sans-serif';g.lineWidth=1;g.strokeStyle=col('--grid');g.fillStyle=col('--mut');g.textBaseline='middle';
+  const main=showP?P:I,tk=trTicks(main[0],main[1],5);
+  for(const v of tk.out){const y=Y(v,main);g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke()}
+  if(showP){g.textAlign='right';for(const v of tk.out)g.fillText(fmtD(v,tk.dec),L-5,Y(v,P));g.textAlign='left';g.fillText([...new Set(list.map(m=>m.rng.unit))].join(', '),2,6)}
+  if(showI){const ti=trTicks(I[0],I[1],5);g.textAlign='left';for(const v of ti.out)g.fillText(fmtD(v,ti.dec),w-R+5,Y(v,I));g.textAlign='right';g.fillText('mA',w-2,6)}
+  // casovna os: sekunde od Sync, sicer ura
+  g.textBaseline='alphabetic';g.textAlign='center';
+  const nx=Math.max(2,Math.floor(pw/90)),base=syncAt||0,tx=trTicks((t0-base)/1000,(t1-base)/1000,nx);
+  for(const v of tx.out){const t=base+v*1000,x=X(t);g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();g.fillText(syncAt?fmtD(v,tx.dec)+' s':new Date(t).toTimeString().slice(0,8),x,h-4)}
+  g.save();g.beginPath();g.rect(L,T,pw,ph);g.clip();
+  // pri veliko tockah na slikovno piko narisemo min in max, da se konice ne izgubijo
+  const line=(a,val,r)=>{
+    g.beginPath();let pen=false,px=null,mn,mx,prev=0;
+    const flush=()=>{if(px==null)return;if(pen)g.lineTo(px,Y(mn,r));else g.moveTo(px,Y(mn,r));if(mx!==mn)g.lineTo(px,Y(mx,r));pen=true;px=null};
+    for(const q of a){
+      if(q.i==null||q.t-prev>500){flush();pen=false}
+      prev=q.t;if(q.i==null)continue;
+      const x=Math.round(X(q.t)),v=val(q.i);
+      if(x!==px){flush();px=x;mn=mx=v}else{if(v<mn)mn=v;if(v>mx)mx=v}
+    }
+    flush();g.stroke();
+  };
+  g.lineWidth=1.6;g.lineJoin='round';
+  list.forEach((m,n)=>{
+    g.strokeStyle=colors[(2*n)%4];if(showP){g.setLineDash([]);line(vis[n],i=>toP(m,i),P)}
+    g.strokeStyle=colors[(2*n+1)%4];if(showI){g.setLineDash([5,4]);line(vis[n],i=>i,I)}
+  });
+  g.restore();
+  const leg=[];
+  list.forEach((m,n)=>{
+    const item=(c,dash,text)=>{const e=$('span'),i=$('i');i.style.borderColor=c;i.style.borderTopStyle=dash;e.append(i,document.createTextNode(text));leg.push(e)};
+    if(showP)item(colors[(2*n)%4],'solid',m.label+' tlak ['+m.rng.unit+']');
+    if(showI)item(colors[(2*n+1)%4],'dashed',m.label+' tok [mA]');
+  });
+  tq('trLeg').replaceChildren(...leg);
+}
+tq('trIn').onclick=()=>trZoom(-1);tq('trOut').onclick=()=>trZoom(1);
+tq('trAll').onclick=()=>{
+  const a=trList().flatMap(m=>m.tr.length?[m.tr[0].t]:[]);if(!a.length)return;
+  const need=(Date.now()-Math.min(...a))/1000;trSpan=TR_SPANS.find(x=>x>=need)||3600;trEnd=0;trDraw();
+};
+tq('trLive').onclick=()=>{trEnd=0;trDraw()};
+tq('trClear').onclick=()=>{if(confirm('Počistim trend? (Log ostane.)')){for(const m of trList())m.tr.length=0;trEnd=0;trDraw()}};
+for(const id of ['trShowP','trShowI','trPmin','trPmax','trImin','trImax']){
+  const e=tq(id),box=e.type==='checkbox',saved=ld('mer-'+id);
+  if(saved!=null){if(box)e.checked=saved==='1';else e.value=saved}
+  e.addEventListener('input',()=>{sv('mer-'+id,box?(e.checked?'1':'0'):e.value);trDraw()});
+}
+trCv.addEventListener('wheel',e=>{e.preventDefault();trZoom(e.deltaY>0?1:-1,Math.min(1,Math.max(0,(e.offsetX-52)/(trCv.clientWidth-96))))},{passive:false});
+trCv.onpointerdown=e=>{trDrag={x:e.clientX,end:trEnd||Date.now(),moved:false};trCv.setPointerCapture(e.pointerId)};
+trCv.onpointermove=e=>{
+  if(!trDrag)return;const dx=e.clientX-trDrag.x;if(!trDrag.moved&&Math.abs(dx)<4)return;trDrag.moved=true;
+  const end=trDrag.end-dx/(trCv.clientWidth-96)*trSpan*1000;trEnd=end>=Date.now()?0:end;trDraw();
+};
+trCv.onpointerup=trCv.onpointercancel=()=>{trDrag=null};
 /* prikaz */
-const DEMO=/[?&]demo/.test(location.search);let dt=0;
-function demo(){dt++;const mm=Math.floor(dt/20)%2,c2=(dt%400)>60&&(dt%400)<320;
-  const a={i:0,label:'Fluke 289 #1',conn:true,frames:dt,ft:dt*100,fs:Math.floor(dt/10),fps:Array(30).fill(10),lost:3,rssi:-58,have:true,ts:'2026-11-25 14:32:07',func:'V AC',auto:true,bolt:false,mode:mm?16:0,modeStr:mm?'MIN_MAX_AVG':'-',readings:[{id:1,u:'V',dec:2,st:2,v:231.8+Math.sin(dt/8)*1.7+Math.sin(dt/2.3)*.5},{id:2,u:'Hz',dec:2,st:2,v:50+Math.sin(dt/5)*.07}]};
-  const b={i:1,label:'Fluke 289 #2',conn:c2,frames:dt,ft:dt*100,lost:11,rssi:c2?-74:null,have:true,ts:'2026-11-25 14:32:07',func:'Ohm',auto:true,bolt:false,mode:0,modeStr:'-',readings:[{id:1,u:'kΩ',dec:3,st:2,v:4.49+Math.sin(dt/30)*.03+dt*.0002}]};
-  return{inst:[a,b]}}
+const DEMO=/[?&]demo/.test(location.search);let dt=0;const demoPts=[],demoTr=[];
+function demo(){dt++;const now=performance.now(),mA=12+Math.sin(dt/20)*3+Math.sin(dt/3)*.05,v=(mA-4)/16*40;
+  demoPts.push({t:now,v});demoTr.push({t:Date.now(),i:mA});while(demoPts[0].t<now-W)demoPts.shift();
+  return{inst:[{i:0,label:'P420-1',conn:true,have:true,frames:dt,ft:now,fs:Math.floor(dt/7),fps:Array(30).fill(20),lost:0,state:'',pts:demoPts,tr:demoTr,
+    rng:{lo:0,hi:40,unit:'bar',dec:2},readings:[{u:'bar',dec:2,v},{u:'mA',dec:3,v:mA}]}]}}
 /* zajem trenutnih vrednosti */
 let lastData={inst:[]},caps=[];
 try{const a=JSON.parse(ld('mer-caps'));if(Array.isArray(a))caps=a}catch(e){}
 const capBtn=document.getElementById('capBtn');
 const isLive=t=>t.conn&&t.have&&cards[t.i]&&!cards[t.i].c.classList.contains('stale');
-const readingText=r=>fmt(r)+(r.st==2&&r.u?' '+r.u:'');
+const readingText=r=>fmt(r)+(!r.bad&&r.u?' '+r.u:'');
 function capShow(){
   document.getElementById('capbox').hidden=!caps.length;
   document.getElementById('capCount').textContent='št. zapisov: '+caps.length;
@@ -469,7 +591,7 @@ function capCsv(){
   for(const c of [...caps].reverse())rows.push([c.t,...names.flatMap(n=>{const a=(c.v[n]||'').split(' / ');return[...split(a[0]),...split(a[1]||'')]})]);
   return toCsv(rows);
 }
-document.getElementById('capCsv').onclick=()=>download(capCsv(),'f289_'+caps[0].t.replace(/:/g,'-').replace(' ','_')+'.csv');
+document.getElementById('capCsv').onclick=()=>download(capCsv(),'p420_'+caps[0].t.replace(/:/g,'-').replace(' ','_')+'.csv');
 // besedilo, ki se zacne z - = + in ni stevilo (npr. -OL, ---), bi Excel bral kot formulo
 function toCsv(rows){
   const q=x=>{x=String(x??'');if(/^[-=+@]/.test(x)&&!/^-?\d+(,\d+)?$/.test(x))x=' '+x;return'"'+x.replace(/"/g,'""')+'"'};
@@ -486,6 +608,16 @@ addEventListener('beforeunload',e=>{if(insts.length||logRun){e.preventDefault();
 document.getElementById('capClear').onclick=()=>{if(confirm('Izbrišem vse zajete vrednosti?')){caps=[];sv('mer-caps','[]');capShow()}};
 for(const id of ['fpsbox','logbox']){const e=document.getElementById(id);e.open=ld('f289-open-'+id)=='1';e.addEventListener('toggle',()=>sv('f289-open-'+id,e.open?'1':'0'))}
 capShow();
+/* sync: skupna nicla casa za vse merilnike (ura racunalnika; vzorci 4-20 mA so nanjo ze preslikani) */
+let syncAt=Number(ld('mer-sync'))||0;
+function syncShow(){
+  const e=document.getElementById('syncInfo');e.hidden=!syncAt;
+  if(syncAt)e.textContent='t = '+logDur(Date.now()-syncAt);
+}
+document.getElementById('syncBtn').onclick=()=>{
+  if(logRun&&!confirm('Logiranje teče. Postavim t = 0 na novo?'))return;
+  syncAt=Date.now();sv('mer-sync',String(syncAt));syncShow();
+};
 /* loger: samodejni zajem vseh odcitkov; vrstice so v IndexedDB (ce ni na voljo, v pomnilniku) */
 const LOG_SHOW=30;
 let logDb=null,logMem=[],logPend=[],logLast=[],logCount=0,logRun=null,logWrite=Promise.resolve();
@@ -516,12 +648,12 @@ function logFlush(){
 async function logAll(){await logFlush();return logDb?idbReq(logStore('readonly').getAll()):logMem}
 async function logClear(){await logFlush();if(logDb)await idbReq(logStore('readwrite').clear());logMem=[];logPend=[];logLast=[];logCount=0;logShow()}
 const logLive=t=>t.conn&&t.have&&(DEMO||performance.now()-t.ft<=4000);
-const logEntry=t=>({func:t.func,mode:t.mode?t.modeStr:'',ts:t.ts==='-'?'':t.ts,r:t.readings.map(r=>[fmt(r),r.st==2?r.u:''])});
+const logEntry=t=>({state:t.state,r:t.readings.map(r=>[fmt(r),r.bad?'':r.u])});
 function logAdd(list,when=Date.now()){
   const v={};
   for(const t of list)if(logLive(t))v[t.label]=logEntry(t);
   if(!Object.keys(v).length)return;
-  const row={t:Math.round(when),s:Math.round(when)-logRun.start,v};
+  const row={t:Math.round(when),s:Math.round(when)-logRun.start,y:syncAt?Math.round(when)-syncAt:null,v};
   logPend.push(row);logCount++;
   logLast.unshift(row);if(logLast.length>LOG_SHOW)logLast.pop();
 }
@@ -568,11 +700,11 @@ function logStart(interval,delay,duration){
 }
 function logStop(){if(!logRun)return;logRun=null;logFlush();logShow()}
 function logCsv(rows){
-  const cols=new Map();
-  for(const r of rows)for(const n in r.v)cols.set(n,Math.max(cols.get(n)||0,r.v[n].r.length));
-  const names=[...cols.keys()].sort(),idx=n=>Array.from({length:cols.get(n)},(_,i)=>i);
-  const out=[['Čas','t [s]',...names.flatMap(n=>[n+' funkcija',n+' način',n+' čas instrumenta',...idx(n).flatMap(i=>[n+' ('+(i+1)+')',n+' ('+(i+1)+') enota'])])]];
-  for(const r of rows)out.push([logTime(r.t),(r.s/1000).toFixed(3).replace('.',','),...names.flatMap(n=>{const e=r.v[n];return[e?e.func:'',e?e.mode:'',e?e.ts:'',...idx(n).flatMap(i=>e&&e.r[i]?e.r[i]:['',''])]})]);
+  rows=[...rows].sort((a,b)=>a.t-b.t); // vzorci 4-20 mA pridejo v paketih, zato ne po vrsti
+  const names=[...new Set(rows.flatMap(r=>Object.keys(r.v)))].sort();
+  const sec=ms=>ms==null?'':(ms/1000).toFixed(3).replace('.',',');
+  const out=[['Čas','t [s]','t od sync [s]',...names.flatMap(n=>[n+' vrednost',n+' enota',n+' tok [mA]',n+' stanje'])]];
+  for(const r of rows)out.push([logTime(r.t),sec(r.s),sec(r.y),...names.flatMap(n=>{const e=r.v[n];return e?[e.r[0][0],e.r[0][1],e.r[1][0],e.state||'']:['','','','']})]);
   return toCsv(out);
 }
 const dlg=document.getElementById('logdlg');
@@ -596,15 +728,16 @@ document.getElementById('logGo').onclick=async()=>{
 document.getElementById('recStop').onclick=logStop;
 document.getElementById('datCsv').onclick=async()=>{
   const rows=await logAll();if(!rows.length)return;
-  download(logCsv(rows),'f289_log_'+logTime(rows[0].t).slice(0,19).replace(/:/g,'-').replace(' ','_')+'.csv');
+  download(logCsv(rows),'p420_log_'+logTime(rows[0].t).slice(0,19).replace(/:/g,'-').replace(' ','_')+'.csv');
 };
 document.getElementById('datClear').onclick=()=>{if(confirm('Izbrišem ves log?'))logClear()};
-setInterval(()=>{logStep();logShow()},50);
+setInterval(()=>{logStep();logShow();syncShow()},50);
 setInterval(logFlush,1000);
 addEventListener('pagehide',()=>logFlush());
 function tick(){
   lastData=DEMO?demo():snapshot();
   render(lastData,performance.now());
+  trDraw();
   capBtn.disabled=!lastData.inst.some(isLive);
   const e=document.getElementById('conn'),n=insts.filter(t=>t.conn).length;
   e.classList.toggle('on',DEMO||n>0);e.lastChild.textContent=DEMO?'demo':n?'BLE: '+n:'ni povezave';
