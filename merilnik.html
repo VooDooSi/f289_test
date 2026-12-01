@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="sl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Merilnik</title>
+<style>
+:root{color-scheme:light;--bg:#eef1f3;--card:#fff;--ink:#14202a;--mut:#5d6b76;--line:#d9e0e5;--grid:#e3e8ec;--a1:#0a6ea8;--a2:#c2570c;--ok:#1b8a4b;--warn:#b7791f;--bad:#c0392b;--mono:ui-monospace,"SF Mono",Consolas,"Liberation Mono",monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e151b;--card:#16202a;--ink:#e6edf2;--mut:#8b9ba7;--line:#26333f;--grid:#223039;--a1:#4db3ee;--a2:#f0954d;--ok:#4cc486;--warn:#e3b04b;--bad:#ee7a6c}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e151b;--card:#16202a;--ink:#e6edf2;--mut:#8b9ba7;--line:#26333f;--grid:#223039;--a1:#4db3ee;--a2:#f0954d;--ok:#4cc486;--warn:#e3b04b;--bad:#ee7a6c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;overscroll-behavior-y:contain}
+body{background:var(--bg);color:var(--ink);font:13px/1.35 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 14px max(12px,env(safe-area-inset-left))}
+.w{max-width:1000px;margin:0 auto;display:grid;gap:8px}
+header{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+h1{font-size:15px;margin:0;font-weight:650}h1 small{color:var(--mut);font-weight:500;font-size:12px}
+.hr{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.lbl{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.chip{font-size:10.5px;padding:0 7px;border:1px solid var(--line);color:var(--mut);white-space:nowrap;line-height:17px}
+.chip.ok{color:var(--ok);border-color:currentColor}.chip.warn{color:var(--warn);border-color:currentColor}.chip.hi{color:var(--acc,var(--a1));border-color:currentColor}.chip.bad{color:var(--bad);border-color:currentColor}
+.dot{width:7px;height:7px;display:inline-block;margin-right:5px;background:var(--bad)}
+.on .dot{background:var(--ok)}
+.set{position:relative}
+button{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:3px 10px;cursor:pointer;border-radius:0}
+button:focus-visible,input:focus-visible{outline:2px solid var(--a1);outline-offset:2px}
+.panel{position:absolute;right:0;top:calc(100% + 4px);z-index:5;background:var(--card);border:1px solid var(--ink);padding:10px 12px;display:grid;gap:10px;min-width:230px}
+.panel[hidden]{display:none}
+.panel label,.panel .r{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12.5px}
+.seg{display:inline-flex}.seg button+button{border-left:0}
+.seg button[aria-pressed=true]{background:var(--a1);border-color:var(--a1);color:#fff}
+.meters{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+.card{--acc:var(--a1);background:var(--card);border:1px solid var(--line);padding:8px 12px;min-width:0;animation:in .35s ease-out;transition:opacity .3s,filter .3s}
+.card.c2{--acc:var(--a2)}
+.card.stale{opacity:.5;filter:saturate(.4)}
+.card.out{opacity:0;transform:translateY(-6px);transition:opacity .3s,transform .3s}
+@keyframes in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.hd{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.hd .lbl b{color:var(--ink);font-weight:650}.fn{color:var(--acc);font-weight:650}
+.body{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;margin-top:4px}
+.big{font:600 34px/1.05 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.big small{font-size:13px;color:var(--mut);font-weight:500}
+.sec{font:500 14px var(--mono);color:var(--mut);margin-top:2px;min-height:19px}.sec b{color:var(--ink);font-weight:600}
+canvas{display:block;width:100%;height:56px}
+.stats{grid-column:1/-1;display:flex;gap:4px 14px;flex-wrap:wrap;font:12px var(--mono);font-variant-numeric:tabular-nums;border-top:1px solid var(--grid);padding-top:5px}
+.stats span{color:var(--mut)}.stats b{color:var(--ink);font-weight:600}
+.tm{grid-column:1/-1;font-size:11px;color:var(--mut)}
+.card.box{padding:8px 12px}
+.link{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:12px;align-items:center}
+.link span{color:var(--mut)}.link b{font:600 12px var(--mono);color:var(--ink)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font:12px var(--mono);font-variant-numeric:tabular-nums}
+th{font:600 10px ui-sans-serif,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);text-align:right;padding:2px 10px;border-bottom:1px solid var(--line)}
+td{text-align:right;padding:2px 10px;border-bottom:1px solid var(--grid);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}tr:last-child td{border:0}
+.empty{text-align:center;padding:36px 10px;color:var(--mut);border:1px dashed var(--line)}
+@media (max-width:420px){.body{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.card,.card.out{animation:none;transition:none}}
+#wakeBtn[aria-pressed=true]{border-color:var(--ok);color:var(--ok)}
+summary{cursor:pointer;user-select:none}details[open]>summary{margin-bottom:4px}.cap{max-height:320px;overflow:auto}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--ink);padding:14px 16px;width:min(360px,calc(100vw - 24px))}
+dialog::backdrop{background:rgba(0,0,0,.45)}dialog h2{font-size:15px;margin:0 0 10px}dialog p{color:var(--mut);font-size:12px}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}fieldset:disabled{opacity:.5}
+dialog label{display:flex;justify-content:space-between;align-items:center;gap:12px}
+dialog select,dialog input{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:3px 6px}
+#logLen{width:120px}.end{justify-content:flex-end}
+.recbar{position:sticky;top:0;z-index:4;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:2px solid var(--bad);padding:5px 12px;font-weight:600;font-variant-numeric:tabular-nums}
+.recbar[hidden]{display:none}
+.recbar i,#logBtn.rec::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-right:7px;animation:blink 1s steps(2,start) infinite}
+#logBtn.rec{border-color:var(--bad);color:var(--bad)}
+@keyframes blink{to{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.recbar i,#logBtn.rec::before{animation:none}}
+button.primary{background:var(--a1);border-color:var(--a1);color:#fff}button:disabled{opacity:.5;cursor:default}
+.err{color:var(--bad);border:1px solid currentColor;padding:6px 10px}.err[hidden]{display:none}
+.rm{padding:0 7px;line-height:17px;color:var(--mut)}
+</style></head><body>
+<div class="w">
+<header><h1>Merilnik <small>Fluke 289 + 4-20 mA</small></h1>
+<div class="hr"><button id="addBtn" class="primary">Dodaj instrument</button><button id="capBtn" disabled>Zajemi</button><button id="logBtn">Loger</button><button id="wakeBtn" aria-pressed="false">Zaslon prižgan: ne</button><span id="conn" class="chip"><i class="dot"></i><span>povezovanje</span></span>
+<div class="set"><button id="setBtn" aria-expanded="false" aria-controls="panel">Nastavitve</button>
+<div class="panel" id="panel" hidden>
+<div class="r"><span>Tema</span><div class="seg" id="theme"><button data-t="auto">Auto</button><button data-t="light">Svetla</button><button data-t="dark">Temna</button></div></div>
+<label for="optDrift"><span>Prikaži drift (trend v oknu)</span><input type="checkbox" id="optDrift"></label>
+</div></div></div></header>
+<div id="recbar" class="recbar" hidden><span><i></i><span id="rectext" role="status"></span></span><button id="recStop">Ustavi</button></div>
+<div id="err" class="err" role="alert" hidden></div>
+<div id="empty" class="empty">Ni povezanih instrumentov. Klikni »Dodaj instrument«.</div>
+<div class="meters" id="meters"></div>
+<div class="card box link" id="link" hidden></div>
+<div class="card box" id="capbox" hidden><div class="hd" style="margin-bottom:2px"><span class="lbl">Zajete vrednosti</span><div class="hr"><span class="lbl" id="capCount"></span><button id="capCsv">Izvozi CSV</button><button id="capClear">Počisti</button></div></div><div class="tw cap"><table id="capt"></table></div></div>
+<div class="card box" id="datbox" hidden><div class="hd" style="margin-bottom:2px"><span class="lbl">Log</span><div class="hr"><span class="lbl" id="datCount"></span><button id="datCsv">Izvozi CSV</button><button id="datClear">Počisti</button></div></div><div class="tw cap"><table id="datt"></table></div></div>
+<details class="card box" id="fpsbox" hidden><summary><span class="lbl">Okvirji na sekundo · zadnjih 30 s</span></summary><div class="tw"><table id="fpst"></table></div></details>
+<details class="card box" id="logbox" hidden><summary><span class="lbl">Dnevnik odčitkov · zadnjih 6</span></summary><div class="tw"><table id="log"></table></div></details>
+</div>
+<dialog id="rngdlg"><h2>Območje 4-20 mA</h2>
+<fieldset>
+<label>Vrednost pri 4 mA<input type="number" id="rngLo" step="any"></label>
+<label>Vrednost pri 20 mA<input type="number" id="rngHi" step="any"></label>
+<label>Enota<input id="rngUnit" size="8"></label>
+<label>Decimalke<input type="number" id="rngDec" min="0" max="6" step="1"></label>
+</fieldset>
+<p>Nastavi enako kot v pretvorniku (linearen izhod). Shrani se za to napravo v tem brskalniku.</p>
+<div class="hr end"><button id="rngCancel">Zapri</button><button id="rngOk" class="primary">Shrani</button></div>
+</dialog>
+<dialog id="logdlg"><h2>Loger</h2>
+<fieldset id="logFields">
+<label>Interval vzorčenja<select id="logInt"><option value="0">vsak prejeti okvir</option><option value="100">0,1 s</option><option value="500">0,5 s</option><option value="1000" selected>1 s</option><option value="2000">2 s</option><option value="5000">5 s</option><option value="10000">10 s</option><option value="30000">30 s</option><option value="60000">1 min</option><option value="300000">5 min</option></select></label>
+<label>Začni čez (s)<input type="number" id="logDelay" min="0" step="1" value="0"></label>
+<label>Trajanje<span><input type="number" id="logLen" min="0" step="any" placeholder="brez omejitve"><select id="logUnit"><option value="1">s</option><option value="60" selected>min</option><option value="3600">h</option></select></span></label>
+<label>Drži zaslon prižgan<input type="checkbox" id="logWake" checked></label>
+</fieldset>
+<p>Zapisujejo se vsi odčitki vseh povezanih instrumentov. Stran naj ostane odprta in v ospredju.</p>
+<div class="hr end"><button id="logCancel">Zapri</button><button id="logGo" class="primary">Začni logiranje</button></div>
+</dialog>
+<script>
+const W=60000,cards={},logRows=[];let lastLog=0;
+const $=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const ST={0:'INACTIVE',1:'INVALID',3:'---',4:'DISCHARGE',5:'OL',6:'-OL',7:'OPEN-TC'};
+const cm=s=>s.replace('.',',');
+function fmtD(v,d){return cm(v.toFixed(d))}
+function fmt(r){if(ST[r.st])return ST[r.st];if(r.v==null)return'—';return fmtD(r.v,r.dec)}
+function build(i,label){
+  const c=$('div','card c'+(i%2+1));
+  c.innerHTML='<div class="hd"><span class="lbl"><b class="nm"></b> <span class="fn"></span></span><div class="hr"><div class="chips"></div><button class="rm" title="Odstrani instrument" aria-label="Odstrani instrument">×</button></div></div>'+
+   '<div class="body"><div><div class="big"><span class="val">—</span> <small class="un"></small></div><div class="sec"><b class="sv"></b> <span class="su"></span></div></div><canvas></canvas><div class="stats"></div><div class="tm"></div></div>';
+  c.querySelector('.nm').textContent=label;
+  c.querySelector('.rm').onclick=()=>removeInst(i);
+  document.getElementById('meters').append(c);
+  const q=s=>c.querySelector(s);
+  return cards[i]={i,c,fn:q('.fn'),chips:q('.chips'),val:q('.val'),un:q('.un'),sv:q('.sv'),su:q('.su'),cv:q('canvas'),stats:q('.stats'),tm:q('.tm'),
+    hist:[],frames:-1,seen:0,func:'',hlast:-1,lost:0,rt:{f:0,t:0,r:0},dec:2,u:''};
+}
+function drop(k){delete cards[k.i];k.c.classList.add('out');setTimeout(()=>k.c.remove(),320)}
+function spark(k){
+  const cv=k.cv,d=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  if(!w)return;cv.width=w*d;cv.height=h*d;
+  const g=cv.getContext('2d');g.scale(d,d);g.clearRect(0,0,w,h);
+  const a=k.hist;if(a.length<2)return;
+  const cs=getComputedStyle(k.c),col=cs.getPropertyValue('--acc').trim(),lin=cs.getPropertyValue('--line').trim();
+  let mn=Infinity,mx=-Infinity,sum=0;for(const p of a){if(p.v<mn)mn=p.v;if(p.v>mx)mx=p.v;sum+=p.v}
+  const span=mx-mn,pad=span<1e-9?Math.max(Math.abs(mx)*.01,.5):span*.12;mn-=pad;mx+=pad;
+  const t1=a[a.length-1].t,X=t=>(t-(t1-W))/W*(w-6)+1,Y=v=>h-3-(v-mn)/(mx-mn)*(h-6);
+  const av=sum/a.length;g.setLineDash([3,3]);g.strokeStyle=lin;g.lineWidth=1;g.beginPath();g.moveTo(0,Y(av));g.lineTo(w,Y(av));g.stroke();g.setLineDash([]);
+  g.beginPath();a.forEach((p,j)=>j?g.lineTo(X(p.t),Y(p.v)):g.moveTo(X(p.t),Y(p.v)));
+  g.lineWidth=1.6;g.lineJoin='round';g.strokeStyle=col;g.stroke();
+  g.lineTo(X(t1),h);g.lineTo(X(a[0].t),h);g.closePath();g.globalAlpha=.12;g.fillStyle=col;g.fill();g.globalAlpha=1;
+  g.beginPath();g.arc(X(t1),Y(a[a.length-1].v),3,0,7);g.fillStyle=col;g.fill();
+}
+function stats(k){
+  const a=k.hist,n=a.length;if(!n){k.stats.replaceChildren();return}
+  let mn=Infinity,mx=-Infinity,s=0;for(const p of a){if(p.v<mn)mn=p.v;if(p.v>mx)mx=p.v;s+=p.v}
+  const av=s/n;let q=0;for(const p of a)q+=(p.v-av)**2;const sd=Math.sqrt(q/n),d=k.dec;
+  const it=[['MIN',fmtD(mn,d)],['MAX',fmtD(mx,d)],['AVG',fmtD(av,d)],['σ',fmtD(sd,d+1)]];
+  if(cfg.drift&&n>1&&Math.abs(a[0].v)>1e-9){const dr=(a[n-1].v-a[0].v)/Math.abs(a[0].v)*100;it.push(['drift',(dr>=0?'+':'')+fmtD(dr,1)+' %'])}
+  k.stats.replaceChildren(...it.map(([l,v])=>{const e=$('div');e.append($('span','',l+' '),$('b','',v));return e}));
+}
+function chip(t,cls){return $('span','chip'+(cls?' '+cls:''),t)}
+function sigChip(t){return t.conn?chip('povezan','ok'):chip('brez povezave','bad')}
+function render(d,now){
+  const present={};
+  for(const t of d.inst){
+    present[t.i]=1;
+    let k=cards[t.i];
+    if(!k)k=build(t.i,t.label);
+    if(t.p420&&!k.rngBtn){k.rngBtn=$('button','rm','Območje');k.rngBtn.onclick=()=>editRange(t.i);k.chips.after(k.rngBtn)}
+    k.ft=t.ft;k.fps=t.fps;k.fs=t.fs;if(t.frames!==k.frames){k.frames=t.frames;k.seen=now}
+    const live=t.conn&&t.have&&(now-k.seen)<=4000;
+    k.c.classList.toggle('stale',!live);
+    k.lost=t.lost;
+    const r=t.readings&&t.readings[0],s=t.readings&&t.readings[1];
+    k.fn.textContent=live?t.func:(t.conn?'ni podatkov':'povezujem …');
+    if(t.have){
+      k.val.textContent=r?fmt(r):'—';k.un.textContent=r&&r.st==2?r.u:'';
+      k.sv.textContent=s?fmt(s):'';k.su.textContent=s&&s.st==2?s.u:'';
+      k.tm.textContent=t.ts&&t.ts!=='-'?'čas instrumenta: '+t.ts:'';
+      const mods=t.mode?t.modeStr.split('+'):[];
+      if(t.p420){
+        k.chips.replaceChildren(sigChip(t),chip(t.rng.lo+' … '+t.rng.hi+' '+t.rng.unit),...(t.state?[chip(t.state,'bad')]:[]));
+        const key=t.func+t.rng.lo+'/'+t.rng.hi+t.rng.unit+t.rng.dec;
+        if(key!==k.func){k.func=key;t.pts.length=0}
+        k.dec=t.rng.dec;k.u=t.rng.unit;k.hist=t.pts;
+        if(k.hlast!==t.frames){k.hlast=t.frames;stats(k);spark(k)}
+        continue;
+      }
+      k.chips.replaceChildren(sigChip(t),chip(t.auto?'AUTO':'MANUAL',t.auto?'hi':''),...mods.map(x=>chip(x,'hi')),...(t.bolt?[chip('VISOKA NAPETOST','warn')]:[]));
+      if(t.func!==k.func){k.func=t.func;k.hist=[];k.hlast=-1}
+      if(r&&r.st==2&&r.v!=null&&k.hlast!==t.frames){
+        k.hlast=t.frames;k.dec=r.dec;k.u=r.u;k.hist.push({t:now,v:r.v});
+        while(k.hist[0].t<now-W)k.hist.shift();
+        stats(k);spark(k);
+      }
+    }else{k.chips.replaceChildren(sigChip(t))}
+  }
+  for(const i in cards)if(!present[i])drop(cards[i]);
+  summary(now);
+}
+function fpsTable(ks){
+  const tb=document.getElementById('fpst');tb.textContent='';
+  const hd=$('tr');hd.append($('th','','Čas'));ks.forEach(k=>hd.append($('th','','#'+(k.i+1))));tb.append(hd);
+  const fs=Math.max(...ks.map(k=>k.fs||0));
+  for(let n=0;n<30&&n<=fs;n++){
+    const tr=$('tr'),sec=fs-n;
+    tr.append($('td','mono',String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')));
+    ks.forEach(k=>{const a=k.fps||[],v=a.length-1-n-((k.fs||0)<fs?fs-(k.fs||0):0);tr.append($('td','mono',v>=0&&v<a.length?String(a[v]):'–'))});
+    tb.append(tr);
+  }
+}
+function summary(now){
+  const ks=Object.values(cards).sort((a,b)=>a.i-b.i);
+  document.getElementById('empty').hidden=ks.length>0;
+  const lk=document.getElementById('link'),lb=document.getElementById('logbox');lk.hidden=lb.hidden=!ks.length;document.getElementById('fpsbox').hidden=!ks.length;fpsTable(ks);
+  if(!ks.length)return;
+  let rate=0;
+  const parts=[$('span','lbl','Povezava')];
+  for(const k of ks){
+    if(k.ft-k.rt.t>=2000||k.ft<k.rt.t){if(k.rt.t&&k.ft>k.rt.t)k.rt.r=(k.frames-k.rt.f)/((k.ft-k.rt.t)/1000);k.rt.f=k.frames;k.rt.t=k.ft}
+    rate+=k.rt.r;
+    const tot=k.frames+k.lost,pc=tot?k.lost/tot*100:0;
+    const e=$('span','','#'+(k.i+1)+' okvirji ');e.append($('b','',String(Math.max(0,k.frames))),document.createTextNode(' izgubljeni '),$('b','',k.lost+' ('+fmtD(pc,1)+' %)'));
+    parts.push(e);
+  }
+  const e=$('span','','hitrost ');e.append($('b','',fmtD(rate,1)+' okv/s'));parts.push(e);
+  lk.replaceChildren(...parts);
+  if(now-lastLog>=1000){
+    const live=ks.filter(k=>!k.c.classList.contains('stale'));
+    if(live.length){
+      lastLog=now;const v={};
+      for(const k of ks){const x=k.val.textContent;v[k.i]=k.c.classList.contains('stale')?'—':x+(k.un.textContent?' '+k.un.textContent:'')}
+      logRows.unshift({t:new Date(),v});if(logRows.length>6)logRows.pop();
+      const tb=document.getElementById('log'),hd=$('tr');hd.append($('th','','Čas'));ks.forEach(k=>hd.append($('th','','#'+(k.i+1))));
+      tb.replaceChildren(hd,...logRows.map(r=>{const tr=$('tr');tr.append($('td','',r.t.toTimeString().slice(0,8)));ks.forEach(k=>tr.append($('td','',r.v[k.i]||'—')));return tr}));
+    }
+  }
+}
+/* nastavitve */
+const ld=k=>{try{return localStorage.getItem(k)}catch(e){return null}},sv=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const cfg={theme:ld('f289-theme')||'auto',drift:ld('f289-drift')=='1'};
+const root=document.documentElement,btn=document.getElementById('setBtn'),pn=document.getElementById('panel'),th=document.getElementById('theme'),dr=document.getElementById('optDrift');
+function applyTheme(){if(cfg.theme=='light'||cfg.theme=='dark')root.setAttribute('data-theme',cfg.theme);else root.removeAttribute('data-theme');[...th.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.t==cfg.theme));Object.values(cards).forEach(spark)}
+applyTheme();dr.checked=cfg.drift;
+th.onclick=e=>{const b=e.target.closest('button');if(!b)return;cfg.theme=b.dataset.t;sv('f289-theme',cfg.theme);applyTheme()};
+dr.onchange=()=>{cfg.drift=dr.checked;sv('f289-drift',cfg.drift?'1':'0');Object.values(cards).forEach(stats)};
+btn.onclick=()=>{pn.hidden=!pn.hidden;btn.setAttribute('aria-expanded',!pn.hidden)};
+document.addEventListener('click',e=>{if(!pn.hidden&&!e.target.closest('.set')){pn.hidden=true;btn.setAttribute('aria-expanded','false')}});
+/* dekoder (prepis esp32_rx/f289.h) */
+const PRIM=['LIMBO','V AC','mV AC','V DC','mV DC','V AC,DC','V DC,AC','V AC+DC','mV AC,DC','mV DC,AC','mV AC+DC','A AC','mA AC','uA AC','A DC','mA DC','uA DC','A AC,DC','A DC,AC','A AC+DC','mA AC,DC','mA DC,AC','mA AC+DC','uA AC,DC','uA DC,AC','uA AC+DC','Temperature','Ohm','Conductance','Continuity','Capacitance','Diode','V AC LoZ','Ohm Lo','Cal V DC LoZ','Cal AD x2','Cal AD x1','Cal RMS','Cal Filter','Cal DC x5','Cal DC x10','Cal NINV','Cal ISRC','Cal COMP','Cal AC/DC','Cal V AC LoZ','Cal V AC Peak','Cal mV AC Peak','Cal Temperature'];
+const UNIT=['','V DC','V AC','V AC+DC','V','A DC','A AC','A AC+DC','A','Ohm','S','Hz','s','F','degC','degF','%','dB','dBV','dBm','CF'];
+const PREFIX={'-12':'p','-9':'n','-6':'µ','-3':'m','-2':'c','-1':'d',0:'',1:'D',2:'h',3:'k',6:'M',9:'G',12:'T'};
+const MODES=['AUTO_HOLD','AUTO_SAVE','HOLD','LPF','MIN_MAX_AVG','RECORD','REL','REL%','CAL'];
+function fdouble(v,o){const t=new DataView(new ArrayBuffer(8));t.setUint32(0,v.getUint32(o,true));t.setUint32(4,v.getUint32(o+4,true));return t.getFloat64(0)}
+function fmtTs(ts){return Number.isFinite(ts)&&ts>=1e9&&ts<=4e9?new Date(Math.floor(ts)*1000).toISOString().slice(0,19).replace('T',' '):'-'}
+function modeStr(m){if(!m)return'-';return MODES.filter((n,i)=>m&(1<<i)).join('+')||'?'}
+// Okvir: 34 B glava + 30 B na odcitek. Vrne null, ce dolzina ne ustreza.
+function decode(b){
+  if(b.length<34)return null;
+  const v=new DataView(b.buffer,b.byteOffset,b.byteLength),u=o=>v.getUint16(o,true),s=o=>v.getInt16(o,true);
+  const count=u(32);
+  if(count>32||b.length!==34+30*count)return null;
+  const prim=u(0),mode=u(28),readings=[];
+  for(let i=0;i<count;i++){
+    const o=34+30*i,unit=u(o+10),mult=s(o+12),p=PREFIX[mult],val=fdouble(v,o+2),sv=p===undefined?val:val/Math.pow(10,mult);
+    readings.push({id:u(o),u:unit<UNIT.length?(p||'')+UNIT[unit]:'unit#'+unit,dec:Math.min(6,Math.max(0,s(o+14))),st:u(o+18),v:Number.isFinite(sv)?sv:null});
+  }
+  return{func:PRIM[prim]||'fn#'+prim,auto:!!u(4),bolt:!!u(18),ts:fmtTs(fdouble(v,20)),mode,modeStr:modeStr(mode),readings};
+}
+// Paket: [0]=st. okvirja, [1]=(indeks<<4)|st. paketov, [2..]=podatki
+class Rx{
+  constructor(){this.bad=0;this.reset()}
+  reset(){this.active=false;this.parts=[]}
+  // Vrne sestavljen okvir (Uint8Array) ali null.
+  feed(d){
+    if(d.length<3){this.bad++;return null}
+    const seq=d[0],idx=d[1]>>4,total=d[1]&15;
+    if(idx===0){this.active=true;this.seq=seq;this.total=total;this.parts=[]}
+    if(!this.active||seq!==this.seq||idx!==this.parts.length){this.active=false;this.bad++;return null}
+    this.parts.push(d.slice(2));
+    if(this.parts.length!==this.total)return null;
+    this.active=false;
+    const out=new Uint8Array(this.parts.reduce((n,p)=>n+p.length,0));let o=0;
+    for(const p of this.parts){out.set(p,o);o+=p.length}
+    return out;
+  }
+}
+/* 4-20 mA (p420_ble): [0]=0xA4, [1]=n, n x {u32 t_ms, u16 uA, u16 ADC*16} */
+function decode420(b){
+  if(b.length<2||b[0]!==0xA4||b.length!==2+8*b[1])return null;
+  const v=new DataView(b.buffer,b.byteOffset,b.byteLength);
+  return Array.from({length:b[1]},(_,i)=>{const o=2+8*i;return{ms:v.getUint32(o,true),uA:v.getUint16(o+4,true),raw:v.getUint16(o+6,true)}});
+}
+const RNG_DEF={lo:0,hi:10,unit:'bar',dec:3};
+function loadRange(name){try{return{...RNG_DEF,...JSON.parse(ld('mer-range-'+name))}}catch(e){return{...RNG_DEF}}}
+// meje po NAMUR NE43; 'raw' blizu 4095*16 pomeni, da je vhod ADC v nasicenju
+function loopState(s){
+  if(s.uA<500)return'ZANKA PREKINJENA';
+  if(s.raw>=4090*16)return'NASIČENJE';
+  if(s.uA<=3600)return'ALARM NIZKO';
+  if(s.uA>=21000)return'ALARM VISOKO';
+  return'';
+}
+// Uro naprave preslikamo v uro racunalnika z najmanjso videno zakasnitvijo (z dovoljenim lezenjem 200 ppm).
+function sampleTime(t,samples,now){
+  const last=samples[samples.length-1].ms,off=now-last;
+  if(t.off==null||last<t.lastMs)t.off=off;
+  else t.off=Math.min(off,t.off+(last-t.lastMs)*2e-4);
+  t.lastMs=last;
+}
+function on420(t,bytes){
+  const samples=decode420(bytes);
+  if(!samples||!samples.length){t.rx.bad++;t.lost=t.rx.bad;return}
+  const now=Date.now(),perf=performance.now(),prev=t.lastMs;
+  sampleTime(t,samples,now);
+  let expect=prev==null||samples[0].ms<prev?null:prev+50;
+  for(const s of samples){
+    if(expect!=null&&s.ms>expect+25)t.lost+=Math.round((s.ms-expect)/50);
+    expect=s.ms+50;
+    const g=t.rng,mA=s.uA/1000,state=loopState(s),p=g.lo+(mA-4)/16*(g.hi-g.lo),when=s.ms+t.off;
+    const bad=state==='ZANKA PREKINJENA'||state==='NASIČENJE';
+    t.f={func:'4-20 mA',auto:false,bolt:false,ts:'-',mode:0,modeStr:'-',state,readings:[
+      {id:1,u:g.unit,dec:g.dec,st:bad?1:2,v:p},{id:2,u:'mA',dec:3,st:2,v:mA}]};
+    t.have=true;t.frames++;t.ft=perf;fpsRoll(t,true);
+    if(!bad){const x=perf-(now-when);t.pts.push({t:x,v:p});while(t.pts[0].t<x-W)t.pts.shift()}
+    logFrame(t,when);
+  }
+}
+/* instrumenti */
+const SERVICE=0xffe0,CHARACTERISTIC=0xffe4,insts=[];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function newInst(i,label){return{i,label,conn:false,have:false,frames:0,lost:0,ft:0,fps:Array(30).fill(0),curSec:0,curCnt:0,rx:new Rx(),f:null,removed:false,busy:false}}
+function fpsRoll(t,add){
+  const sec=Math.floor(performance.now()/1000);
+  if(!t.curSec)t.curSec=sec;
+  if(sec-t.curSec>31){t.fps.fill(0);t.curCnt=0;t.curSec=sec-30}
+  while(t.curSec<sec){t.fps.shift();t.fps.push(t.curCnt);t.curCnt=0;t.curSec++}
+  if(add)t.curCnt++;
+}
+function onPacket(t,bytes){
+  if(t.p420){on420(t,bytes);return}
+  const frame=t.rx.feed(bytes);
+  if(frame){
+    const f=decode(frame);
+    if(f){t.f=f;t.have=true;t.frames++;t.ft=performance.now();fpsRoll(t,true);logFrame(t)}else t.rx.bad++;
+  }
+  t.lost=t.rx.bad;
+}
+function snapshot(){
+  const list=[...insts].sort((a,b)=>a.i-b.i);
+  return{inst:list.map(t=>{fpsRoll(t,false);return{i:t.i,label:t.label,p420:t.p420,pts:t.pts,rng:t.rng,conn:t.conn,have:t.have,frames:t.frames,lost:t.lost,ft:t.ft,fps:t.fps,fs:t.curSec-1,...t.f}})};
+}
+// Poveze in vklopi obvescanje; ob neuspehu poskusa znova, dokler instrument ni odstranjen.
+async function connect(t){
+  if(t.busy||t.conn)return;t.busy=true;
+  let wait=1000;
+  while(!t.removed&&!t.conn){
+    try{
+      const server=await t.device.gatt.connect();
+      const service=await server.getPrimaryService(SERVICE);
+      const ch=await service.getCharacteristic(CHARACTERISTIC);
+      if(t.ch)t.ch.removeEventListener('characteristicvaluechanged',t.onValue);
+      t.ch=ch;t.rx.reset();
+      ch.addEventListener('characteristicvaluechanged',t.onValue);
+      await ch.startNotifications();
+      if(t.removed){t.device.gatt.disconnect();break}
+      t.conn=t.device.gatt.connected;showError('');
+    }catch(e){
+      if(t.removed)break;
+      showError(t.label+': '+e.message+' (poskušam znova)');
+      if(t.device.gatt.connected)t.device.gatt.disconnect();
+      await sleep(wait);wait=Math.min(wait*2,8000);
+    }
+  }
+  t.busy=false;
+}
+function addDevice(device){
+  const old=insts.find(t=>t.device.id===device.id);
+  if(old){connect(old);return old}
+  let i=0;while(insts.some(t=>t.i===i))i++;
+  const name=device.name||'Fluke 289',p420=name.startsWith('P420'),same=insts.filter(t=>t.device.name===device.name).length;
+  const t=newInst(i,same?name+' ('+(same+1)+')':name);
+  t.device=device;t.p420=p420;
+  if(p420){t.rng=loadRange(name);t.pts=[];t.off=null;t.lastMs=null}
+  t.onValue=e=>{const v=e.target.value;onPacket(t,new Uint8Array(v.buffer,v.byteOffset,v.byteLength))};
+  t.onGone=()=>{t.conn=false;t.rx.reset();t.off=null;t.lastMs=null;if(!t.removed)setTimeout(()=>connect(t),500)};
+  device.addEventListener('gattserverdisconnected',t.onGone);
+  insts.push(t);connect(t);
+  return t;
+}
+function removeInst(i){
+  const n=insts.findIndex(t=>t.i===i);if(n<0)return;
+  const t=insts.splice(n,1)[0];t.removed=true;
+  t.device.removeEventListener('gattserverdisconnected',t.onGone);
+  if(t.device.gatt.connected)t.device.gatt.disconnect();
+  showError('');
+  render(snapshot(),performance.now());
+}
+async function pick(){
+  showError('');
+  try{addDevice(await navigator.bluetooth.requestDevice({filters:[{namePrefix:'F289'},{namePrefix:'P420'}],optionalServices:[SERVICE]}))}
+  catch(e){
+    if(/cancel/i.test(e.message))return; // uporabnik je zaprl izbirnik
+    const ok=!navigator.bluetooth.getAvailability||await navigator.bluetooth.getAvailability().catch(()=>true);
+    showError(ok?e.message:'Računalnik nima delujočega Bluetooth vmesnika ali pa je Bluetooth izklopljen.');
+  }
+}
+// gumb "Zaslon prižgan" (Screen Wake Lock); brskalnik zaklep sprosti, ko je stran skrita, zato ga ob vrnitvi obnovimo
+let lock=null,keepOn=ld('f289-wake')=='1';
+const wakeBtn=document.getElementById('wakeBtn');
+function wakeShow(){wakeBtn.setAttribute('aria-pressed',!!lock);wakeBtn.textContent='Zaslon prižgan: '+(lock?'da':'ne')}
+async function wakeSync(){
+  if(keepOn&&!lock&&navigator.wakeLock&&document.visibilityState==='visible'){
+    try{const l=await navigator.wakeLock.request('screen');
+      if(!keepOn||lock)await l.release();
+      else{lock=l;l.addEventListener('release',()=>{if(lock===l){lock=null;wakeShow()}})}
+    }catch(e){showError('Zaslona ni mogoče zadržati prižganega: '+e.message)}
+  }else if(!keepOn&&lock){const l=lock;lock=null;await l.release()}
+  wakeShow();
+}
+wakeBtn.onclick=()=>{keepOn=!lock;sv('f289-wake',keepOn?'1':'0');showError('');wakeSync()};
+if(!navigator.wakeLock){wakeBtn.disabled=true;wakeBtn.title='Brskalnik tega ne podpira (potreben je HTTPS ali localhost).'}
+document.addEventListener('visibilitychange',wakeSync);
+wakeSync();
+function showError(m){const e=document.getElementById('err');e.textContent=m;e.hidden=!m}
+let rngInst=null;
+const rng=id=>document.getElementById(id);
+function editRange(i){
+  rngInst=insts.find(t=>t.i===i);if(!rngInst)return;
+  const g=rngInst.rng;rng('rngLo').value=g.lo;rng('rngHi').value=g.hi;rng('rngUnit').value=g.unit;rng('rngDec').value=g.dec;
+  rng('rngdlg').showModal();
+}
+rng('rngCancel').onclick=()=>rng('rngdlg').close();
+rng('rngOk').onclick=()=>{
+  if(logRun){showError('Območja med logiranjem ni mogoče spreminjati.');rng('rngdlg').close();return}
+  const lo=rng('rngLo').valueAsNumber,hi=rng('rngHi').valueAsNumber;
+  if(!Number.isFinite(lo)||!Number.isFinite(hi)||lo===hi)return;
+  rngInst.rng={lo,hi,unit:rng('rngUnit').value.trim(),dec:Math.min(6,Math.max(0,Math.round(Number(rng('rngDec').value)||0)))};
+  sv('mer-range-'+rngInst.device.name,JSON.stringify(rngInst.rng));
+  rng('rngdlg').close();
+};
+/* prikaz */
+const DEMO=/[?&]demo/.test(location.search);let dt=0;
+function demo(){dt++;const mm=Math.floor(dt/20)%2,c2=(dt%400)>60&&(dt%400)<320;
+  const a={i:0,label:'Fluke 289 #1',conn:true,frames:dt,ft:dt*100,fs:Math.floor(dt/10),fps:Array(30).fill(10),lost:3,rssi:-58,have:true,ts:'2026-11-25 14:32:07',func:'V AC',auto:true,bolt:false,mode:mm?16:0,modeStr:mm?'MIN_MAX_AVG':'-',readings:[{id:1,u:'V',dec:2,st:2,v:231.8+Math.sin(dt/8)*1.7+Math.sin(dt/2.3)*.5},{id:2,u:'Hz',dec:2,st:2,v:50+Math.sin(dt/5)*.07}]};
+  const b={i:1,label:'Fluke 289 #2',conn:c2,frames:dt,ft:dt*100,lost:11,rssi:c2?-74:null,have:true,ts:'2026-11-25 14:32:07',func:'Ohm',auto:true,bolt:false,mode:0,modeStr:'-',readings:[{id:1,u:'kΩ',dec:3,st:2,v:4.49+Math.sin(dt/30)*.03+dt*.0002}]};
+  return{inst:[a,b]}}
+/* zajem trenutnih vrednosti */
+let lastData={inst:[]},caps=[];
+try{const a=JSON.parse(ld('mer-caps'));if(Array.isArray(a))caps=a}catch(e){}
+const capBtn=document.getElementById('capBtn');
+const isLive=t=>t.conn&&t.have&&cards[t.i]&&!cards[t.i].c.classList.contains('stale');
+const readingText=r=>fmt(r)+(r.st==2&&r.u?' '+r.u:'');
+function capShow(){
+  document.getElementById('capbox').hidden=!caps.length;
+  document.getElementById('capCount').textContent='št. zapisov: '+caps.length;
+  const names=[...new Set(caps.flatMap(c=>Object.keys(c.v)))].sort();
+  const hd=$('tr');hd.append($('th','','Čas'),...names.map(n=>$('th','',n)));
+  document.getElementById('capt').replaceChildren(hd,...caps.map(c=>{const tr=$('tr');tr.append($('td','',c.t),...names.map(n=>$('td','',c.v[n]||'—')));return tr}));
+}
+capBtn.onclick=()=>{
+  const v={};
+  for(const t of lastData.inst)if(isLive(t))v[t.label]=t.readings.slice(0,2).map(readingText).join(' / ')||'—';
+  if(!Object.keys(v).length)return;
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  caps.unshift({t:d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()),v});
+  try{localStorage.setItem('mer-caps',JSON.stringify(caps))}catch(e){showError('Zajema ni mogoče shraniti (poln pomnilnik brskalnika). Izvozi CSV in počisti tabelo.')}
+  capShow();
+};
+// CSV za slovenski Excel: locilo ";", decimalna vejica, UTF-8 z BOM
+function capCsv(){
+  const names=[...new Set(caps.flatMap(c=>Object.keys(c.v)))].sort();
+  const split=s=>{const i=s.indexOf(' ');return i<0?[s,'']:[s.slice(0,i),s.slice(i+1)]};
+  const rows=[['Čas',...names.flatMap(n=>[n,n+' enota',n+' (2)',n+' (2) enota'])]];
+  for(const c of [...caps].reverse())rows.push([c.t,...names.flatMap(n=>{const a=(c.v[n]||'').split(' / ');return[...split(a[0]),...split(a[1]||'')]})]);
+  return toCsv(rows);
+}
+document.getElementById('capCsv').onclick=()=>download(capCsv(),'f289_'+caps[0].t.replace(/:/g,'-').replace(' ','_')+'.csv');
+// besedilo, ki se zacne z - = + in ni stevilo (npr. -OL, ---), bi Excel bral kot formulo
+function toCsv(rows){
+  const q=x=>{x=String(x??'');if(/^[-=+@]/.test(x)&&!/^-?\d+(,\d+)?$/.test(x))x=' '+x;return'"'+x.replace(/"/g,'""')+'"'};
+  return'﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n')+'\r\n';
+}
+function download(text,name){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
+  a.download=name;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+// opozorilo pred osvezitvijo ali zaprtjem, ko so instrumenti dodani (povezave bi se izgubile)
+addEventListener('beforeunload',e=>{if(insts.length||logRun){e.preventDefault();e.returnValue=''}});
+document.getElementById('capClear').onclick=()=>{if(confirm('Izbrišem vse zajete vrednosti?')){caps=[];sv('mer-caps','[]');capShow()}};
+for(const id of ['fpsbox','logbox']){const e=document.getElementById(id);e.open=ld('f289-open-'+id)=='1';e.addEventListener('toggle',()=>sv('f289-open-'+id,e.open?'1':'0'))}
+capShow();
+/* loger: samodejni zajem vseh odcitkov; vrstice so v IndexedDB (ce ni na voljo, v pomnilniku) */
+const LOG_SHOW=30;
+let logDb=null,logMem=[],logPend=[],logLast=[],logCount=0,logRun=null,logWrite=Promise.resolve();
+const idbReq=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const logStore=mode=>logDb.transaction('rows',mode).objectStore('rows');
+const logReady=(async()=>{
+  try{
+    const o=indexedDB.open('mer-log',1);o.onupgradeneeded=()=>o.result.createObjectStore('rows',{autoIncrement:true});
+    logDb=await idbReq(o);
+    logCount=await idbReq(logStore('readonly').count());
+    const cur=logStore('readonly').openCursor(null,'prev');
+    await new Promise(ok=>{cur.onsuccess=()=>{const c=cur.result;if(c&&logLast.length<LOG_SHOW){logLast.push(c.value);c.continue()}else ok()};cur.onerror=ok});
+  }catch(e){logDb=null}
+  logShow();
+})();
+function logFlush(){
+  if(!logPend.length)return logWrite;
+  const rows=logPend;logPend=[];
+  if(!logDb){logMem.push(...rows);return logWrite}
+  logWrite=new Promise(ok=>{
+    const tx=logDb.transaction('rows','readwrite');
+    for(const r of rows)tx.objectStore('rows').add(r);
+    tx.oncomplete=ok;
+    tx.onabort=()=>{logStop();showError('Loger: podatkov ni mogoče shraniti (poln pomnilnik?). Logiranje je ustavljeno.');ok()};
+  });
+  return logWrite;
+}
+async function logAll(){await logFlush();return logDb?idbReq(logStore('readonly').getAll()):logMem}
+async function logClear(){await logFlush();if(logDb)await idbReq(logStore('readwrite').clear());logMem=[];logPend=[];logLast=[];logCount=0;logShow()}
+const logLive=t=>t.conn&&t.have&&(DEMO||performance.now()-t.ft<=4000);
+const logEntry=t=>({func:t.func,mode:t.mode?t.modeStr:'',ts:t.ts==='-'?'':t.ts,r:t.readings.map(r=>[fmt(r),r.st==2?r.u:''])});
+function logAdd(list,when=Date.now()){
+  const v={};
+  for(const t of list)if(logLive(t))v[t.label]=logEntry(t);
+  if(!Object.keys(v).length)return;
+  const row={t:Math.round(when),s:Math.round(when)-logRun.start,v};
+  logPend.push(row);logCount++;
+  logLast.unshift(row);if(logLast.length>LOG_SHOW)logLast.pop();
+}
+// Klice se ob vsakem okvirju in iz casovnika: v ozadju brskalnik casovnike upocasni, BLE dogodki pa prihajajo naprej.
+function logStep(){
+  if(!logRun)return;
+  const now=Date.now();
+  if(now<logRun.start)return;
+  if(logRun.end&&now>=logRun.end){logStop();return}
+  if(logRun.interval&&now>=logRun.next){
+    logRun.next+=logRun.interval;
+    if(logRun.next<=now)logRun.next=now+logRun.interval; // zamude ne nadoknadimo
+    logAdd(DEMO?lastData.inst:snapshot().inst);
+  }
+}
+function logFrame(t,when=Date.now()){
+  if(!logRun)return;
+  logStep();
+  if(logRun&&!logRun.interval&&when>=logRun.start)logAdd([{...t,...t.f}],when);
+}
+const pad=(n,l=2)=>String(n).padStart(l,'0');
+function logTime(ms){const d=new Date(ms);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())+'.'+pad(d.getMilliseconds(),3)}
+const logDur=ms=>{const s=Math.max(0,Math.floor(ms/1000));return pad(Math.floor(s/3600))+':'+pad(Math.floor(s/60)%60)+':'+pad(s%60)};
+function logShow(){
+  const run=logRun,now=Date.now(),waiting=run&&now<run.start;
+  document.getElementById('logBtn').classList.toggle('rec',!!run);
+  document.getElementById('recbar').hidden=!run;
+  const title=(run&&!waiting?'● ':'')+'Merilnik';if(document.title!==title)document.title=title;
+  if(run)document.getElementById('rectext').textContent=waiting?'Logiranje se začne čez '+logDur(run.start-now+999)
+    :'Logiranje · '+logDur(now-run.start)+(run.end?' · še '+logDur(run.end-now+999):'')+' · zapisov: '+logCount;
+  document.getElementById('datbox').hidden=!logCount;
+  document.getElementById('datCount').textContent='zapisov: '+logCount+(logCount>LOG_SHOW?' · prikazanih zadnjih '+LOG_SHOW:'');
+  document.getElementById('datClear').disabled=!!run;
+  const key=logCount+':'+(logLast[0]?logLast[0].t:0),tb=document.getElementById('datt');
+  if(tb.dataset.key===key)return;tb.dataset.key=key;
+  const names=[...new Set(logLast.flatMap(r=>Object.keys(r.v)))].sort();
+  const hd=$('tr');hd.append($('th','','Čas'),...names.map(n=>$('th','',n)));
+  tb.replaceChildren(hd,...logLast.map(r=>{const tr=$('tr');tr.append($('td','',logTime(r.t).slice(11)),...names.map(n=>$('td','',r.v[n]?r.v[n].r.map(x=>x.join(' ').trim()).join(' / '):'—')));return tr}));
+}
+function logStart(interval,delay,duration){
+  const start=Date.now()+delay;
+  logRun={interval,start,next:start,end:duration?start+duration:0};
+  showError('');logStep();logShow();
+}
+function logStop(){if(!logRun)return;logRun=null;logFlush();logShow()}
+function logCsv(rows){
+  const cols=new Map();
+  for(const r of rows)for(const n in r.v)cols.set(n,Math.max(cols.get(n)||0,r.v[n].r.length));
+  const names=[...cols.keys()].sort(),idx=n=>Array.from({length:cols.get(n)},(_,i)=>i);
+  const out=[['Čas','t [s]',...names.flatMap(n=>[n+' funkcija',n+' način',n+' čas instrumenta',...idx(n).flatMap(i=>[n+' ('+(i+1)+')',n+' ('+(i+1)+') enota'])])]];
+  for(const r of rows)out.push([logTime(r.t),(r.s/1000).toFixed(3).replace('.',','),...names.flatMap(n=>{const e=r.v[n];return[e?e.func:'',e?e.mode:'',e?e.ts:'',...idx(n).flatMap(i=>e&&e.r[i]?e.r[i]:['',''])]})]);
+  return toCsv(out);
+}
+const dlg=document.getElementById('logdlg');
+document.getElementById('logBtn').onclick=async()=>{
+  await logReady;
+  document.getElementById('logGo').textContent=logRun?'Ustavi logiranje':'Začni logiranje';
+  document.getElementById('logFields').disabled=!!logRun;
+  dlg.showModal();
+};
+document.getElementById('logCancel').onclick=()=>dlg.close();
+document.getElementById('logGo').onclick=async()=>{
+  if(logRun){logStop();dlg.close();return}
+  const val=id=>Math.max(0,Number(document.getElementById(id).value)||0);
+  const interval=val('logInt'),delay=val('logDelay')*1000,duration=val('logLen')*val('logUnit')*1000;
+  if(logCount&&!confirm('Prejšnji log ('+logCount+' zapisov) bo izbrisan. Nadaljujem?'))return;
+  dlg.close();
+  await logClear();
+  if(document.getElementById('logWake').checked&&!wakeBtn.disabled&&!lock){keepOn=true;wakeSync()}
+  logStart(interval,delay,duration);
+};
+document.getElementById('recStop').onclick=logStop;
+document.getElementById('datCsv').onclick=async()=>{
+  const rows=await logAll();if(!rows.length)return;
+  download(logCsv(rows),'f289_log_'+logTime(rows[0].t).slice(0,19).replace(/:/g,'-').replace(' ','_')+'.csv');
+};
+document.getElementById('datClear').onclick=()=>{if(confirm('Izbrišem ves log?'))logClear()};
+setInterval(()=>{logStep();logShow()},50);
+setInterval(logFlush,1000);
+addEventListener('pagehide',()=>logFlush());
+function tick(){
+  lastData=DEMO?demo():snapshot();
+  render(lastData,performance.now());
+  capBtn.disabled=!lastData.inst.some(isLive);
+  const e=document.getElementById('conn'),n=insts.filter(t=>t.conn).length;
+  e.classList.toggle('on',DEMO||n>0);e.lastChild.textContent=DEMO?'demo':n?'BLE: '+n:'ni povezave';
+}
+const add=document.getElementById('addBtn');
+add.onclick=pick;
+if(!navigator.bluetooth&&!DEMO){add.disabled=true;showError('Ta brskalnik ne podpira Web Bluetooth. Uporabi Chrome ali Edge (Android, Windows, macOS) prek HTTPS ali localhost.')}
+addEventListener('resize',()=>Object.values(cards).forEach(spark));
+setInterval(tick,150);tick();
+</script></body></html>
