@@ -299,7 +299,7 @@ function on420(t,bytes){
     expect=s.ms+50;
     const g=t.rng,mA=s.uA/1000,state=loopState(s),p=g.lo+(mA-4)/16*(g.hi-g.lo),when=s.ms+t.off;
     const bad=state==='ZANKA PREKINJENA'||state==='NASIČENJE';
-    t.f={state,readings:[{u:g.unit,dec:pDec(p,g.dec),ldec:Math.min(6,g.dec+1),bad,v:p},{u:'mA',dec:3,v:mA}]};
+    t.f={state,readings:[{u:g.unit,dec:pDec(p,g.dec),ldec:3,bad,v:p},{u:'mA',dec:3,v:mA}]};
     t.have=true;t.frames++;t.ft=perf;fpsRoll(t,true);
     t.tr.push({t:when,i:bad?null:mA});if(t.tr.length>TR_MAX+1000)t.tr.splice(0,1000);
     if(!bad){const x=perf-(now-when);t.pts.push({t:x,v:p});while(t.pts[0].t<x-W)t.pts.shift()}
@@ -645,7 +645,7 @@ function csvLoad(text,name){
       const v=r[m.c],unit=r[m.c+1],mA=num(r[m.c+2]);
       if(mA==null)continue;
       m.tr.push({t,p:num(v),i:r[m.c+3]&&num(v)==null?null:mA});
-      if(num(v)!=null){m.rng.unit=unit;m.rng.dec=Math.max(m.rng.dec,(v.split(',')[1]||'').length-1)}
+      if(num(v)!=null){m.rng.unit=unit;m.rng.dec=Math.max(m.rng.dec,(v.split(',')[1]||'').length)}
     }
   }
   const used=list.filter(m=>m.tr.length);
@@ -758,7 +758,7 @@ function logFlush(){
 async function logAll(){await logFlush();return logDb?idbReq(logStore('readonly').getAll()):logMem}
 async function logClear(){await logFlush();if(logDb)await idbReq(logStore('readwrite').clear());logMem=[];logPend=[];logLast=[];logCount=0;logShow()}
 const logLive=t=>t.conn&&t.have&&(DEMO||performance.now()-t.ft<=4000);
-// v logu je stevilo decimalk stalno (tlak: nastavitev + 1, tok: 3)
+// v logu je stevilo decimalk stalno (tlak in tok: 3)
 const logEntry=t=>({state:t.state,r:t.readings.map(r=>[fmt({...r,dec:r.ldec??r.dec}),r.bad?'':r.u])});
 function logAdd(list,when=Date.now()){
   const v={};
